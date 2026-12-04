@@ -1,0 +1,81 @@
+@import "../../../App.css";
+
+.layout-container {
+    --layout-padding-y: 24px;
+    --layout-padding-x: 24px;
+
+    min-height: 100vh;
+    width: 100%;
+    
+    background: var(--color-app-background);
+    
+    background-attachment: fixed;
+
+    padding: 24px;
+
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "navbar main";
+    min-height: 100vh;
+    gap: 27px;
+    position: relative;
+}
+
+.navbar {
+    grid-area: navbar;
+    max-width: fit-content;
+}
+
+.main-content {
+    grid-area: main;
+    min-width: 0; 
+}
+
+.signout {
+    position: absolute;
+    inset-block-start: var(--layout-padding-y);
+    inset-inline-end: var(--layout-padding-x);
+}
+
+@media (max-width: 768px) {
+    .layout-container {
+        --layout-padding-x: 12px;
+        --layout-padding-y: 12px;
+    }
+
+    .signout .button {
+        padding: 8px 12px;
+        gap: 0;
+        font-size: 0;
+    }
+
+    .signout .button-logo-left {
+        object-fit: contain;
+        margin-left: 0;
+    }
+    
+    .signout .button-logo-right {
+        object-fit: contain;
+        margin-right: 0;
+    }
+
+    .layout-container {
+        padding: 24px 12px;
+        
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+        grid-template-areas: 
+            "main"
+            "navbar";
+        gap: 24px;
+
+        background-image: 
+        url(../../../assets/images/Phone_Tablet_Layout_Background_Dark.svg),
+        var(--color-app-background);
+        background-position: bottom center, center;
+        background-repeat: no-repeat, no-repeat;
+        background-size: contain, cover;
+        background-attachment: fixed, fixed;
+    }
+}

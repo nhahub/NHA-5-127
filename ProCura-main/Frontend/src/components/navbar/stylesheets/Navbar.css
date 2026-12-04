@@ -1,0 +1,96 @@
+@import '../../../App.css';
+
+.navbar-container {
+    position: sticky;
+    top: 24px;
+    height: calc(100vh - 48px);
+
+    background-color: var(--color-soft-surface);
+    width: 220px;
+    max-height: 100vh;
+
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+
+    border-radius: 20px;
+    padding: 19px;
+
+    background-image: url(../../../assets/images/Navbar_Background.svg);
+    background-repeat: no-repeat;
+    background-position: bottom center;
+    background-size: 100% auto;
+}
+
+.logo {
+    width: 150px;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    width: fit-content;
+    max-width: 100%;
+    gap: 12px;
+    padding: 8px 12px;
+    margin-left: 0;
+    text-decoration: none;
+    transition: margin-left 180ms ease;
+}
+
+.nav-item:hover {
+    margin-left: 8px;
+}
+
+.navbar-container a {
+    text-decoration: none;
+}
+
+.nav-item-active {
+    background-color: white;
+    border-radius: 25px;
+}
+
+.nav-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.nav-link {
+    font-family: 'Inter', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--color-blue);
+}
+
+.slogan-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+
+    margin-top: auto;
+}
+
+.slogan-logo {
+    max-width: 42px;
+}
+
+.slogan-text {
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-blue);
+}
+
+@media (max-width: 768px) {
+    .navbar-container {
+        position: relative;
+        height: 70px;
+        width: 100%;
+
+        background-image: none;
+    }
+
+}

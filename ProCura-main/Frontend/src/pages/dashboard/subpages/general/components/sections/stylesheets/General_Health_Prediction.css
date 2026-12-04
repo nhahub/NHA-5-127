@@ -1,0 +1,33 @@
+@import '../../../../../../../App.css';
+@import '../../../../../Dashboard.css';
+
+.general-health-container {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.general-health-items {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.item-name .container {
+    margin-bottom: 0;
+}
+
+.item-name .title-content {
+    margin: 0;
+}
+
+.item-name {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 4px 12px;
+
+    background-color: var(--color-soft-surface);
+    border-radius: 20px;
+}

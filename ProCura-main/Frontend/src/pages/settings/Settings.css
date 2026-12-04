@@ -1,0 +1,51 @@
+@import '../../App.css';
+
+.settings-sections-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 24px;
+}
+@media (max-width: 768px) {
+  .settings-sections-wrapper .section-body {
+    width: 100%;
+  }
+
+  .preferences-list,
+  .units-body {
+    min-width: 0;
+  }
+
+  .preferences-row,
+  .units-system-header,
+  .units-vital-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .preferences-control,
+  .units-system-control {
+    width: 100%;
+  }
+
+  .preferences-select,
+  .units-select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .units-current-summary {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .units-current-values {
+    padding-left: 0;
+  }
+
+  .units-label {
+    font-size: 17px;
+  }
+}

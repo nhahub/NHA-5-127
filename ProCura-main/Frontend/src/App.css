@@ -1,0 +1,257 @@
+:root {
+    --color-blue: #3478C9;
+    --color-sky-blue: #559DEB;
+    --color-lavander: #A5A2E8;
+    --color-mint-green: #72BFA8;
+    --color-head-title: #131F60;
+    --color-head-subtitle: #383573;
+    --color-badge-positive-background: #93C8AC;
+    --color-badge-positive-text: #0B3B28;
+    --color-badge-negative-background: #F9A8AE;
+    --color-badge-negative-text: #8F1D28;
+    --color-badge-neutral-background: #637381;
+    --color-badge-neutral-text: white;
+    --color-surface: #ffffff;
+    --color-app-background: linear-gradient(220deg, #9BB8D8 3%, #C2C0DC 100%);
+    --color-primary-text: #131F60;
+    --color-secondary-text: #383573;
+    --color-input-background: #ffffff;
+    --color-input-border: #cccccc;
+    --color-soft-surface: #eef0ff;
+
+    font-family: "Inter", sans-serif;
+
+}
+
+:root:lang(ar),
+:root:lang(ar) body,
+:root:lang(ar) body * {
+    font-family: "Noto Sans Arabic", sans-serif;
+}
+
+:root:lang(ar) body {
+    line-height: 1.4;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --color-blue: #4C94EA;
+    --color-sky-blue: #70B5FF;
+    --color-lavander: #B8B5FF;
+    --color-mint-green: #7ED4BA;
+    --color-head-title: #F2F4FF;
+    --color-head-subtitle: #B5B8D9;
+    --color-primary-text: #E6E9FA;
+    --color-secondary-text: #A3A8CC;
+    --color-app-background: linear-gradient(220deg, #0E1326 3%, #191830 100%);
+    --color-surface: #181D36;
+    --color-soft-surface: #23294A;
+    --color-input-background: #13172B;
+    --color-input-border: #323961;
+    --color-badge-positive-background: #183E32;
+    --color-badge-positive-text: #8CE0BE;
+    --color-badge-negative-background: #471D24;
+    --color-badge-negative-text: #FF9EA6;
+    --color-badge-neutral-background: #2C3545;
+    --color-badge-neutral-text: #D0D7DE;
+}
+
+* {
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+html[data-theme="dark"] body {
+    min-height: 100vh;
+    background: var(--color-app-background);
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .layout-container {
+    background: var(--color-app-background);
+}
+
+html[data-theme="dark"] .section-body,
+html[data-theme="dark"] .navbar-container,
+html[data-theme="dark"] .disease-navbar-container {
+    background-color: var(--color-surface);
+}
+
+html[data-theme="dark"] .navbar-container {
+    background-image: none;
+}
+
+html[data-theme="dark"] .nav-item-active {
+    background-color: #2b3d59;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] .preferences-select,
+html[data-theme="dark"] .units-select,
+html[data-theme="dark"] .input-field,
+html[data-theme="dark"] .mini-input-field {
+    background-color: var(--color-input-background);
+    border-color: var(--color-input-border);
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .input-label,
+html[data-theme="dark"] .preferences-label,
+html[data-theme="dark"] .units-label,
+html[data-theme="dark"] .units-description,
+html[data-theme="dark"] .description,
+html[data-theme="dark"] .title-content,
+html[data-theme="dark"] .subtitle-content,
+html[data-theme="dark"] .nav-link,
+html[data-theme="dark"] .slogan-text {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .units-current-heading,
+html[data-theme="dark"] .units-current-val,
+html[data-theme="dark"] .units-current-item,
+html[data-theme="dark"] .patient-name,
+html[data-theme="dark"] .patient-email,
+html[data-theme="dark"] .patient-location {
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .item-name,
+html[data-theme="dark"] .cardiovascular-profile-notice,
+html[data-theme="dark"] .heart-profile-notice {
+    background-color: var(--color-soft-surface);
+}
+
+html[data-theme="dark"] .auth-layout-container {
+    background: var(--color-app-background);
+}
+
+html[data-theme="dark"] .landing-hero-wrapper {
+    background:
+        radial-gradient(circle at 10% 25%, rgb(76 148 234 / 22%), transparent 35%),
+        radial-gradient(circle at 90% 20%, rgb(184 181 255 / 18%), transparent 35%),
+        radial-gradient(circle at 65% 85%, rgb(126 212 186 / 12%), transparent 30%),
+        var(--color-app-background);
+}
+
+html[data-theme="dark"] .landing-navbar {
+    background: rgb(24 29 54 / 82%);
+    border-color: var(--color-input-border);
+}
+
+html[data-theme="dark"] .subtitle,
+html[data-theme="dark"] .about-description,
+html[data-theme="dark"] .features-description {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .about-container {
+    background-color: rgb(24 29 54 / 55%);
+}
+
+html[data-theme="dark"] .about-label,
+html[data-theme="dark"] .features-label {
+    background-color: var(--color-soft-surface);
+}
+
+html[data-theme="dark"] .floating-card,
+html[data-theme="dark"] .feature-card,
+html[data-theme="dark"] .features-container .section-body {
+    background-color: var(--color-surface) !important;
+    border-color: var(--color-input-border);
+}
+
+html[data-theme="dark"] .floating-card h4 {
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .floating-card p {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .features-container {
+    background-color: var(--color-soft-surface);
+}
+
+html[data-theme="dark"] .footer {
+    background-color: var(--color-surface);
+}
+
+html[data-theme="dark"] .footer-about p,
+html[data-theme="dark"] .footer-column h3,
+html[data-theme="dark"] .footer-column ul li a,
+html[data-theme="dark"] .footer-bottom p {
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .footer-bottom {
+    border-color: var(--color-input-border);
+}
+
+html[data-theme="dark"] .signin-shapes,
+html[data-theme="dark"] .signup-shapes {
+    fill: var(--color-soft-surface);
+}
+
+html[data-theme="dark"] .signin-card,
+html[data-theme="dark"] .signup-card {
+    background-color: var(--color-surface);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+}
+
+html[data-theme="dark"] .signin-tabs,
+html[data-theme="dark"] .signup-tabs {
+    border-color: var(--color-input-border);
+}
+
+html[data-theme="dark"] .signin-tabs button,
+html[data-theme="dark"] .signup-tabs button {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .signin-tabs button.active,
+html[data-theme="dark"] .signup-tabs button.active,
+html[data-theme="dark"] .signin-heading h2,
+html[data-theme="dark"] .signup-heading h2,
+html[data-theme="dark"] .signin-field label,
+html[data-theme="dark"] .signup-field label,
+html[data-theme="dark"] .auth-form-label,
+html[data-theme="dark"] .signin-remember,
+html[data-theme="dark"] .signin-forgot {
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .signin-heading p,
+html[data-theme="dark"] .signup-heading p,
+html[data-theme="dark"] .signin-footer,
+html[data-theme="dark"] .signup-footer,
+html[data-theme="dark"] .signin-divider p,
+html[data-theme="dark"] .signup-divider p {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .signin-field input,
+html[data-theme="dark"] .signup-form input,
+html[data-theme="dark"] .signup-form select,
+html[data-theme="dark"] .signin-form > input {
+    background-color: var(--color-input-background);
+    border-color: var(--color-input-border);
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .signin-field input::placeholder,
+html[data-theme="dark"] .signup-form input::placeholder {
+    color: var(--color-secondary-text);
+}
+
+html[data-theme="dark"] .signup-form input[type="date"] {
+    color: var(--color-primary-text);
+}
+
+html[data-theme="dark"] .signin-divider span,
+html[data-theme="dark"] .signup-divider span {
+    background-color: var(--color-input-border);
+}

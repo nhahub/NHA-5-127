@@ -1,0 +1,120 @@
+@import '../../../App.css';
+
+.disease-navbar-container {
+    background-color: var(--color-surface);
+    width: 100%;
+    display: flex;
+
+    border-radius: 20px;
+    padding: 16px 35px 12px;
+    margin-bottom: 12px;
+}
+
+.disease-navbar-links {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    gap: 32px;
+}
+
+.disease-navbar-arrow,
+.disease-navbar-dots {
+    display: none;
+}
+
+.disease-nav-link {
+    font-family: 'Inter', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    color: #A5A2E8;
+    border-bottom: 3px solid rgb(0 0 0 / 0);
+}
+
+.disease-nav-link-dashboard {
+    font-family: 'Inter', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    color: #A5A2E8;
+    border-bottom: 3px solid rgb(0 0 0 / 0);
+}
+
+.disease-navbar-container a {
+    text-decoration: none;
+}
+
+.nav-link-active > .disease-nav-link,
+.nav-link-active > .disease-nav-link-dashboard {
+    color: var(--color-blue);
+    border-bottom: 3px solid var(--color-blue);
+}
+
+@media (max-width: 768px) {
+    .disease-navbar-container {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) 32px;
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 8px;
+        padding: 16px 18px 12px;
+    }
+
+    .disease-navbar-links {
+        grid-column: 2;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .disease-navbar-links a:not(.disease-nav-mobile-active) {
+        display: none;
+    }
+
+    .disease-navbar-container .disease-nav-link,
+    .disease-navbar-container .disease-nav-link-dashboard,
+    .disease-navbar-container .nav-link-active > .disease-nav-link,
+    .disease-navbar-container .nav-link-active > .disease-nav-link-dashboard {
+        color: var(--color-blue);
+        border-bottom: none;
+    }
+
+    .disease-navbar-arrow {
+        display: block;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--color-blue);
+        cursor: pointer;
+        font: inherit;
+        font-size: 30px;
+        line-height: 1;
+    }
+
+    .disease-navbar-arrow-previous {
+        grid-column: 1;
+    }
+
+    .disease-navbar-arrow-next {
+        grid-column: 3;
+    }
+
+    .disease-navbar-dots {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .disease-navbar-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: #A5A2E8;
+    }
+
+    .disease-navbar-dot-active {
+        width: 16px;
+        height: 8px;
+        border-radius: 20px;
+        background-color: var(--color-blue);
+    }
+}

@@ -1,0 +1,36 @@
+/* src/styles/rtl.css
+   تعديلات الاتجاه العربي فقط. بتتحمّل مرة واحدة في main.jsx، وكل القواعد محصورة في html[dir="rtl"]
+   عشان الواجهة الإنجليزية تفضل زي ما هي بالحرف. */
+
+/* 1) شارة الحالة في كروت الداشبورد (Normal / Abnormal).
+   في Section.css الشارة position: absolute مع right: 17px، فاليمين ثابت مهما كان الاتجاه.
+   في العربي العنوان بيتحرك لليمين، فكانت الشارة بتقع فوق العنوان. بنقلبها للشمال. */
+html[dir="rtl"] .badge {
+  right: auto;
+  left: 17px;
+}
+
+/* 2) الأرقام والوحدات والنطاقات.
+   عزل كل قيمة رقمية في اتجاه LTR عشان "80 - 140 mg/dL" ما تبقاش "140 - 80 mg/dL"،
+   و"90/60 - 120/80" ما تتلخبطش. text-align: end مع direction: ltr = محاذاة يمين في العربي. */
+html[dir="rtl"] .vital-value .value,
+html[dir="rtl"] .vital-value .unit,
+html[dir="rtl"] .vital-content .normal-range p:last-child {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: end;
+}
+
+/* البريد الإلكتروني في كارت البروفايل (نص لاتيني داخل صفحة عربية) */
+html[dir="rtl"] .patient-email {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: end;
+}
+
+/* أرقام محاور الرسم البياني وقيم التلميح (recharts بيرسمها SVG/HTML) */
+html[dir="rtl"] .recharts-wrapper .recharts-cartesian-axis-tick-value,
+html[dir="rtl"] .recharts-default-tooltip .recharts-tooltip-item-value {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

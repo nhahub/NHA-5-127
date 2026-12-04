@@ -1,0 +1,157 @@
+@import '../../../../App.css';
+@import '../../Landing_Page.css';
+
+
+.features-container {
+    width: 100%;
+    padding: 80px 4%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 50px;
+    background-color: #F6F9FF;
+}
+
+.features-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    max-width: 700px;
+    text-align: center;
+}
+
+.features-label {
+    width: fit-content;
+    padding: 18px 30px;
+    border: 1px solid var(--color-blue);
+    border-radius: 15px;
+    color: var(--color-blue);
+    background-color: #E0EAFE;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.features-heading h2 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--color-head-subtitle);
+    line-height: 1.4;
+}
+
+.features-description {
+    font-size: 16px;
+    line-height: 1.9;
+    color: #626b7c;
+}
+
+.features-grid {
+    width: 100%;
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+}
+
+.features-card {
+    display: flex;
+}
+
+/* Section is fit-content by default; stretch it so all cards match */
+.features-card .section-body {
+    width: 100%;
+    border: 1px solid #D1E0F8;
+    transition: all 0.3s ease;
+}
+
+.features-card .section-body:hover {
+    border-color: var(--color-blue);
+    transform: translateY(-6px);
+    box-shadow: 0 8px 20px rgba(49, 95, 152, 0.15);
+}
+
+.features-card .section-content {
+    padding: 24px;
+}
+
+.features-card .container {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.features-card .title-logo {
+    width: 48px !important;
+    height: 48px;
+}
+
+@media (max-width: 1145px) and (min-width: 769px) {
+    .features-container {
+        padding: 60px 3%;
+        gap: 40px;
+    }
+
+    .features-heading h2 {
+        font-size: 21px;
+    }
+
+    .features-description {
+        font-size: 15px;
+    }
+
+    .features-grid {
+        gap: 18px;
+    }
+
+
+
+}
+
+@media (max-width: 768px) {
+    .features-container {
+        padding: 45px 20px;
+        gap: 35px;
+    }
+
+    .features-label {
+        font-size: 15px;
+        padding: 12px 22px;
+    }
+
+    .features-heading h2 {
+        font-size: 22px;
+    }
+
+    .features-description {
+        font-size: 14px;
+        line-height: 1.7;
+    }
+
+    .features-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+    }
+
+
+
+}
+
+@media (max-width: 480px) {
+    .features-container {
+        padding: 35px 16px;
+        gap: 28px;
+    }
+
+    .features-heading h2 {
+        font-size: 20px;
+    }
+
+    .features-description {
+        font-size: 13px;
+    }
+
+    .features-grid {
+        grid-template-columns: 1fr;
+    }
+
+}

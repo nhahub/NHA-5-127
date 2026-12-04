@@ -1,0 +1,304 @@
+@import "../../App.css";
+
+.edit-profile-page {
+    --grid-gap: 12px;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--grid-gap);
+}
+
+.edit-profile-page .container {
+    margin-bottom: 0;
+}
+
+.edit-profile-page .section-body {
+    width: 100%;
+    min-width: 0;
+}
+
+.edit-profile-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--grid-gap);
+}
+
+.profile-info-section {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+/* Profile Information Layout */
+
+.profile-info-layout {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--grid-gap);
+}
+
+/* Profile photo + upload */
+
+.profile-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--grid-gap);
+    margin-left: 25px;
+}
+
+.profile-photo-image {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.edit-profile-page .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.upload-photo-label {
+    padding: 6px 18px;
+
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-blue);
+
+    border: 1px solid var(--color-blue);
+    border-radius: 25px;
+
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.upload-photo-label:hover {
+    background-color: var(--color-blue);
+    color: white;
+}
+
+.edit-profile-page .visually-hidden:focus-visible + .upload-photo-label {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+}
+
+/* Profile fields: name | email, city | country */
+
+.profile-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--grid-gap);
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.profile-fields .form-group label {
+    font-family: 'Inter', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-head-title);
+}
+
+.profile-fields .form-group input {
+    width: 100%;
+    height: 50px;
+    padding: 0 18px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-input-border);
+    border-radius: 16px;
+    background-color: var(--color-input-background);
+    color: var(--color-primary-text);
+    font-family: 'Inter', sans-serif;
+    font-size: 16px;
+    outline: none;
+}
+
+.profile-fields .form-group input::placeholder {
+    color: var(--color-secondary-text);
+}
+
+.profile-fields .form-group input:focus {
+    border-color: var(--color-blue);
+}
+
+/* Save / Cancel */
+
+.profile-buttons {
+    display: grid;
+    gap: var(--grid-gap);
+    margin-right: 25px;
+}
+
+.profile-buttons .button {
+    width: 100%;
+    height: 45px;
+    box-sizing: border-box;
+    padding: 8px 15px;
+}
+
+
+
+
+/* ===== Personal information & Health lifestyle ===== */
+
+.details-fields {
+    display: grid;
+    gap: var(--grid-gap);
+}
+
+.details-fields .form-group label {
+    font-family: 'Inter', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-blue);
+}
+
+/* Icon (30x30, no background) + input */
+
+.input-with-icon {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--grid-gap);
+}
+
+.input-with-icon .field-icon {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+.input-with-icon input,
+.input-with-icon select {
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 0 15px;
+    box-sizing: border-box;
+
+    border: 1px solid #b5bfd8;
+    border-radius: 12px;
+
+    background-color: white;
+    color: #131F60;
+
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.input-with-icon input:focus,
+.input-with-icon select:focus {
+    border-color: var(--color-blue);
+}
+/* ===== Responsive ===== */
+
+/* Tablet / small laptop: photo + fields on the first row, buttons below */
+@media (max-width: 1100px) {
+    .profile-info-layout {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .profile-photo {
+        margin-left: 0;
+    }
+
+    .profile-buttons {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-right: 0;
+    }
+}
+
+/* Tablet: Personal Information and Health & Lifestyle stack */
+@media (max-width: 900px) {
+    .edit-profile-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+    .edit-profile-page .section-content {
+        padding: 16px;
+    }
+
+    .edit-profile-page .subtitle-content {
+        font-size: 15px;
+    }
+
+    .profile-info-layout {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: stretch;
+    }
+
+    .profile-photo {
+        justify-self: center;
+    }
+
+    .profile-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-fields .form-group label {
+        font-size: 16px;
+    }
+
+    .profile-fields .form-group input {
+        height: 46px;
+        font-size: 16px; /* prevents iOS zoom on focus */
+    }
+
+    .profile-buttons .button {
+        font-size: 16px;
+    }
+
+    .details-fields .form-group label {
+        font-size: 15px;
+    }
+
+    .input-with-icon {
+        gap: 8px;
+    }
+
+    .input-with-icon .field-icon {
+        width: 24px;
+        height: 24px;
+    }
+
+    .input-with-icon input,
+    .input-with-icon select {
+        height: 46px;
+        padding: 0 12px;
+        font-size: 16px;
+    }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+    .profile-buttons {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-photo-image {
+        width: 68px;
+        height: 68px;
+    }
+}

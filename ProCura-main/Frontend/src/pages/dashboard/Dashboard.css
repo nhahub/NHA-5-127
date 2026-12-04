@@ -1,0 +1,57 @@
+@import '../../App.css';
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dashboard-grid > .section-body {
+    width: 100%;
+    min-width: 0;
+}
+
+.dashboard-grid > .section-body:nth-child(-n + 3) {
+    grid-column: span 2;
+}
+
+.dashboard-grid > .section-body:nth-child(4) {
+    grid-column: span 4;
+}
+
+.dashboard-grid > .section-body:nth-child(5) {
+    grid-column: span 2;
+}
+
+.dashboard-grid.disease-prediction-grid > .section-body:first-child {
+    grid-column: span 4;
+}
+
+.dashboard-grid.disease-prediction-grid > .section-body:last-child {
+    grid-column: span 2;
+}
+
+.disease-prediction-empty {
+    color: var(--color-head-subtitle);
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 12px 0;
+}
+
+.dashboard-vitals-error {
+    color: #b91c1c;
+    margin: 12px 0 0;
+}
+
+.disease-prediction-score {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.disease-prediction-category {
+    color: var(--color-head-subtitle);
+    font-size: 16px;
+    text-transform: capitalize;
+}
+

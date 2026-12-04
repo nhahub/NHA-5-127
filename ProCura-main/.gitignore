@@ -1,0 +1,45 @@
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local credentials, databases, uploads, and logs
+**/credentials/
+**/secrets/
+**/uploads/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+logs/
+
+# JavaScript dependencies and generated output
+**/node_modules/
+**/coverage/
+**/dist/
+**/dist-ssr/
+**/.vite/
+
+# Python environments, bytecode, and test/tool caches
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/*.egg-info/
+.coverage
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

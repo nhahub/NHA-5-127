@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProCura Platform Infographic</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --accent: #0d9488;
+      --card-bg: rgba(255, 255, 255, 0.9);
+      --card-border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --card-bg: rgba(15, 23, 42, 0.85);
+        --card-border: #334155;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+      }
+    }
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+    }
+    .gradient-hero {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 50%, #6366f1 100%);
+    }
+    .gradient-badge {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.15) 0%, rgba(13, 148, 136, 0.15) 100%);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased p-4 sm:p-8 min-h-screen">
+
+  <div class="max-w-6xl mx-auto space-y-8">
+    
+    <!-- Hero Header Banner -->
+    <header class="gradient-hero rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
+      <div class="absolute -right-12 -bottom-12 w-96 h-96 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div class="relative z-10 space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold uppercase tracking-wider">
+          <svg class="w-4 h-4 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Clinical Decision Support & Screening System
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">ProCura Platform</h1>
+        <p class="text-lg sm:text-xl text-sky-100 max-w-3xl leading-relaxed">
+          An integrated, multi-tier healthcare architecture combining modern web interfaces, clinical audit persistence, and calibrated AI inference to stratify multi-organ disease risk.
+        </p>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/20">
+          <div>
+            <div class="text-3xl font-extrabold">5 + 1</div>
+            <div class="text-xs text-sky-200 uppercase tracking-wide">Screening Domains</div>
+          </div>
+          <div>
+            <div class="text-3xl font-extrabold">70,000+</div>
+            <div class="text-xs text-sky-200 uppercase tracking-wide">Training Cohort</div>
+          </div>
+          <div>
+            <div class="text-3xl font-extrabold">&lt; 50ms</div>
+            <div class="text-xs text-sky-200 uppercase tracking-wide">Inference Latency</div>
+          </div>
+          <div>
+            <div class="text-3xl font-extrabold">100%</div>
+            <div class="text-xs text-sky-200 uppercase tracking-wide">Audit Trail Isolation</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Architecture & End-to-End Flow -->
+    <section class="glass rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div>
+          <h2 class="text-2xl font-bold flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center text-sm font-bold">1</span>
+            End-to-End System Architecture
+          </h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Microservice boundaries and secure request orchestration</p>
+        </div>
+        <span class="text-xs font-mono px-3 py-1 bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 rounded-full font-medium">
+          4 Independent Tiers
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Tier 1 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 relative group hover:border-sky-500 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold">
+            UI
+          </div>
+          <div class="font-bold text-base">Presentation Tier</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+            <strong>React 19 + Vite 8</strong> with React Router DOM 7 and Recharts. Glassmorphic dashboards, live biometric gauges, and dynamic unit toggles.
+          </p>
+          <div class="text-xs font-mono text-sky-600 dark:text-sky-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+            Port: 5173 / Cloudflare
+          </div>
+        </div>
+
+        <!-- Tier 2 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 relative group hover:border-emerald-500 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+            API
+          </div>
+          <div class="font-bold text-base">Service Gateway Tier</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+            <strong>Express 5 REST API</strong> with Helmet, dynamic CORS, Rate-Limiting, stateless JWT Bearer authorization, and Zod runtime schema bounding.
+          </p>
+          <div class="text-xs font-mono text-emerald-600 dark:text-emerald-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+            Port: 5000 (Node.js ESM)
+          </div>
+        </div>
+
+        <!-- Tier 3 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 relative group hover:border-purple-500 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+            AI
+          </div>
+          <div class="font-bold text-base">Inference Engine Tier</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+            <strong>FastAPI & Python 3.11</strong> hosting calibrated GBDTs, CDC BRFSS pipelines, clinical rules advisors, and Liver XGBoost/SHAP.
+          </p>
+          <div class="text-xs font-mono text-purple-600 dark:text-purple-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+            Port: 8001 (FastAPI)
+          </div>
+        </div>
+
+        <!-- Tier 4 -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 relative group hover:border-amber-500 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+            DB
+          </div>
+          <div class="font-bold text-base">Persistence Tier</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+            <strong>MongoDB 6+ & Mongoose 8</strong>. Tenant-linked records and 6 isolated disease prediction collections for complete evaluation auditability.
+          </p>
+          <div class="text-xs font-mono text-amber-600 dark:text-amber-400 pt-2 border-t border-slate-100 dark:border-slate-800">
+            Port: 27017 (disease_DB)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Disease Model Matrix -->
+    <section class="glass rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+      <div class="border-b border-slate-200 dark:border-slate-800 pb-4">
+        <h2 class="text-2xl font-bold flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-teal-500 text-white flex items-center justify-center text-sm font-bold">2</span>
+          Disease Screening Models & Feature Matrix
+        </h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Clinical targets, feature dimensions, and calibration methods</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- Cardiovascular & Heart -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-red-100 dark:bg-red-950 text-red-600 dark:text-red-400 rounded-md">Cardiovascular & Heart</span>
+            <span class="text-xs font-mono text-slate-400">11 Features</span>
+          </div>
+          <h3 class="font-bold text-lg">Cardiovascular Pipeline</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Trained on ~70,000 patient records. Calibrated tree boosted ensemble generating true probability curves.
+          </p>
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Inputs:</span> <span class="font-medium text-slate-900 dark:text-white">BP, Cholesterol, Glucose, BMI, Age, Smoking</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Tiers:</span> <span class="font-medium text-emerald-600 dark:text-emerald-400">&lt;35% Low, 35-60% Mod, &ge;60% High</span></div>
+          </div>
+        </div>
+
+        <!-- Diabetes & Lab OCR -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 rounded-md">Type 2 Diabetes</span>
+            <span class="text-xs font-mono text-slate-400">21 Features</span>
+          </div>
+          <h3 class="font-bold text-lg">Diabetes & Clinical Rules</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            CDC BRFSS indicators paired with an ADA clinical rules advisor and automated laboratory report OCR extraction adapter.
+          </p>
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Override:</span> <span class="font-medium text-slate-900 dark:text-white">FPG &ge; 126 mg/dL / HbA1c &ge; 6.5%</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Adapter:</span> <span class="font-medium text-amber-600 dark:text-amber-400">LabToDiabetesAdapter</span></div>
+          </div>
+        </div>
+
+        <!-- COPD -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-md">Pulmonary (COPD)</span>
+            <span class="text-xs font-mono text-slate-400">6 Features</span>
+          </div>
+          <h3 class="font-bold text-lg">COPD Screening Model</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            BRFSS pulmonary cohort evaluating 5-year age categories (`_AGE80`), biological sex, BMI, and smoking exposure frequency.
+          </p>
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Features:</span> <span class="font-medium text-slate-900 dark:text-white">Age Bracket, BMI, Smoking, Exercise</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Tiers:</span> <span class="font-medium text-blue-600 dark:text-blue-400">&lt;15% Low, 15-40% Mod, &ge;40% High</span></div>
+          </div>
+        </div>
+
+        <!-- Liver Disease -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-md">Liver Pathology</span>
+            <span class="text-xs font-mono text-slate-400">10 Lab Markers</span>
+          </div>
+          <h3 class="font-bold text-lg">Liver ML + SHAP</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Dedicated XGBoost pipeline with calibrated decision boundary optimization and TreeSHAP explainability for enzyme attributions.
+          </p>
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Markers:</span> <span class="font-medium text-slate-900 dark:text-white">Bilirubin, ALT, AST, ALP, Albumin</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Explainability:</span> <span class="font-medium text-emerald-600 dark:text-emerald-400">SHAP Attributions</span></div>
+          </div>
+        </div>
+
+        <!-- General Health -->
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-md">Rule-Based</span>
+            <span class="text-xs font-mono text-slate-400">Evidence Standards</span>
+          </div>
+          <h3 class="font-bold text-lg">General Health Heuristic</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Synthesizes JNC 8 Blood Pressure staging, American Diabetes Association fasting cutoffs, AHA heart rate, and WHO BMI categories.
+          </p>
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Guidelines:</span> <span class="font-medium text-slate-900 dark:text-white">JNC 8, ADA, AHA, WHO</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-400"><span>Latency:</span> <span class="font-medium text-indigo-600 dark:text-indigo-400">&lt; 1 ms (In-Process)</span></div>
+          </div>
+        </div>
+
+        <!-- Multi-Disease Batch Evaluator -->
+        <div class="p-5 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-1 bg-white/20 rounded-md">Batch Execution</span>
+            <span class="text-xs font-mono text-sky-200">HTTP 207</span>
+          </div>
+          <h3 class="font-bold text-lg">Resilient Orchestrator</h3>
+          <p class="text-xs text-sky-100">
+            Accepts single or multi-disease queries simultaneously. Partial failures return successful results alongside an errors array with HTTP 207 Multi-Status.
+          </p>
+          <div class="text-xs bg-black/20 rounded-lg p-2 font-mono">
+            POST /api/patients/:id/evaluate
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Interactive Biometric Risk Simulator Widget -->
+    <section class="glass rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+      <div class="border-b border-slate-200 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-2xl font-bold flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center text-sm font-bold">3</span>
+            Interactive Biometric Screening Simulator
+          </h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Live clinical heuristic risk stratification based on JNC-8, ADA, and WHO guidelines</p>
+        </div>
+        <span class="text-xs font-medium px-3 py-1 bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 rounded-full">
+          Client-Side Sandbox
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+        <!-- Sliders Form -->
+        <div class="lg:col-span-2 space-y-5">
+          <!-- Systolic BP -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-600 dark:text-slate-400">Systolic Blood Pressure (mmHg)</span>
+              <span id="sbp-val" class="font-mono text-sky-600 dark:text-sky-400 font-bold">120 mmHg</span>
+            </div>
+            <input type="range" id="sbp" min="80" max="200" value="120" class="w-full accent-sky-500">
+          </div>
+
+          <!-- Diastolic BP -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-600 dark:text-slate-400">Diastolic Blood Pressure (mmHg)</span>
+              <span id="dbp-val" class="font-mono text-sky-600 dark:text-sky-400 font-bold">80 mmHg</span>
+            </div>
+            <input type="range" id="dbp" min="50" max="130" value="80" class="w-full accent-sky-500">
+          </div>
+
+          <!-- Blood Glucose -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-600 dark:text-slate-400">Fasting Blood Glucose (mg/dL)</span>
+              <span id="glu-val" class="font-mono text-emerald-600 dark:text-emerald-400 font-bold">95 mg/dL</span>
+            </div>
+            <input type="range" id="glu" min="60" max="250" value="95" class="w-full accent-emerald-500">
+          </div>
+
+          <!-- BMI -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-600 dark:text-slate-400">Body Mass Index (BMI)</span>
+              <span id="bmi-val" class="font-mono text-purple-600 dark:text-purple-400 font-bold">23.5 kg/m²</span>
+            </div>
+            <input type="range" id="bmi" min="15" max="45" step="0.5" value="23.5" class="w-full accent-purple-500">
+          </div>
+        </div>
+
+        <!-- Live Risk Gauge Output Card -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm">
+          <div class="text-xs uppercase tracking-wider text-slate-400 font-bold">Calculated Health Risk Tier</div>
+          
+          <div id="gauge-circle" class="w-32 h-32 mx-auto rounded-full flex flex-col items-center justify-center border-8 border-emerald-500 transition-all duration-300">
+            <span id="risk-score" class="text-3xl font-extrabold text-slate-900 dark:text-white">15%</span>
+            <span class="text-[10px] text-slate-400 uppercase font-semibold">Score</span>
+          </div>
+
+          <div>
+            <div id="risk-label" class="text-xl font-bold text-emerald-600 dark:text-emerald-400">Optimal / Low Risk</div>
+            <p id="risk-desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Biometrics are within healthy clinical reference targets.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Hardening & Security Pillars -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div class="glass rounded-3xl p-6 space-y-3 shadow-sm">
+        <div class="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-sm">
+          🔒
+        </div>
+        <h3 class="font-bold text-base">Stateless Security</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          HMAC-SHA256 Bearer JWTs, Bcrypt password hashing (10 rounds), and SHA-256 hashed 15-minute one-time password recovery tokens.
+        </p>
+      </div>
+
+      <div class="glass rounded-3xl p-6 space-y-3 shadow-sm">
+        <div class="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold text-sm">
+          🛡️
+        </div>
+        <h3 class="font-bold text-base">Defensive Middleware</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Helmet security headers (CSP, HSTS), rate-limiting against brute force, 1MB JSON cut-off, and strict Zod runtime schema assertions.
+        </p>
+      </div>
+
+      <div class="glass rounded-3xl p-6 space-y-3 shadow-sm">
+        <div class="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-sm">
+          📊
+        </div>
+        <h3 class="font-bold text-base">Audit Trail Isolation</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          6 separate MongoDB collections for predictions, retaining complete input feature snapshots, version strings, and timestamps.
+        </p>
+      </div>
+    </section>
+
+    <!-- Medical Regulatory Footer -->
+    <footer class="p-6 rounded-2xl bg-slate-200/50 dark:bg-slate-900/50 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2 border border-slate-300/50 dark:border-slate-800">
+      <p class="font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+        Clinical Decision Support Advisory
+      </p>
+      <p class="max-w-3xl mx-auto">
+        ProCura is an investigative screening and clinical decision support tool designed to assist healthcare evaluation. It does NOT constitute a diagnostic medical device or replace direct consultation with licensed medical clinicians.
+      </p>
+      <p class="text-[11px] text-slate-400 pt-1">
+        ProCura Health Systems © 2026. Built with React 19, Express 5, FastAPI & MongoDB.
+      </p>
+    </footer>
+
+  </div>
+
+  <!-- Interactive Simulator Script -->
+  <script>
+    const sbp = document.getElementById('sbp');
+    const dbp = document.getElementById('dbp');
+    const glu = document.getElementById('glu');
+    const bmi = document.getElementById('bmi');
+
+    const sbpVal = document.getElementById('sbp-val');
+    const dbpVal = document.getElementById('dbp-val');
+    const gluVal = document.getElementById('glu-val');
+    const bmiVal = document.getElementById('bmi-val');
+
+    const riskScore = document.getElementById('risk-score');
+    const riskLabel = document.getElementById('risk-label');
+    const riskDesc = document.getElementById('risk-desc');
+    const gaugeCircle = document.getElementById('gauge-circle');
+
+    function calculateRisk() {
+      const s = parseFloat(sbp.value);
+      const d = parseFloat(dbp.value);
+      const g = parseFloat(glu.value);
+      const b = parseFloat(bmi.value);
+
+      sbpVal.innerText = `${s} mmHg`;
+      dbpVal.innerText = `${d} mmHg`;
+      gluVal.innerText = `${g} mg/dL`;
+      bmiVal.innerText = `${b} kg/m²`;
+
+      let points = 0;
+
+      // BP scoring
+      if (s >= 140 || d >= 90) points += 35;
+      else if (s >= 130 || d >= 80) points += 20;
+      else if (s >= 120) points += 10;
+
+      // Glucose scoring
+      if (g >= 126) points += 35;
+      else if (g >= 100) points += 18;
+
+      // BMI scoring
+      if (b >= 30) points += 25;
+      else if (b >= 25) points += 12;
+
+      const score = Math.min(Math.round(points), 100);
+      riskScore.innerText = `${score}%`;
+
+      gaugeCircle.className = "w-32 h-32 mx-auto rounded-full flex flex-col items-center justify-center border-8 transition-all duration-300";
+
+      if (score < 30) {
+        gaugeCircle.classList.add('border-emerald-500');
+        riskLabel.innerText = "Optimal / Low Risk";
+        riskLabel.className = "text-xl font-bold text-emerald-600 dark:text-emerald-400";
+        riskDesc.innerText = "Biometrics are within healthy clinical reference targets.";
+      } else if (score < 60) {
+        gaugeCircle.classList.add('border-amber-500');
+        riskLabel.innerText = "Moderate Risk";
+        riskLabel.className = "text-xl font-bold text-amber-600 dark:text-amber-400";
+        riskDesc.innerText = "Elevated blood pressure, fasting glucose, or BMI detected. Lifestyle modification advised.";
+      } else {
+        gaugeCircle.classList.add('border-rose-500');
+        riskLabel.innerText = "High / Clinical Alert";
+        riskLabel.className = "text-xl font-bold text-rose-600 dark:text-rose-400";
+        riskDesc.innerText = "Values exceed standard clinical cutoffs. Prompt medical consultation recommended.";
+      }
+    }
+
+    [sbp, dbp, glu, bmi].forEach(input => input.addEventListener('input', calculateRisk));
+    calculateRisk();
+  </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+@import '../../../App.css';
+@import '../Profile.css';
+
+.profile-card-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 18px 20px;
+}
+
+.photo-container {
+    margin-left: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.photo-details-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+}
+
+.photo-container img {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.patient-details-container {
+    display: flex;
+    flex-direction: column;
+    margin-left: 10px;
+    gap: 15px;
+}
+
+.email-location {
+    display: flex;
+    gap: 20px;
+}
+.location{
+    display: flex;
+    gap: 20px;
+}
+.patient-name {
+    margin: 0;
+    font-size: 40px;
+    color: var(--color-head-subtitle);
+    font-weight: 500;
+}
+
+.patient-email {
+    color: var(--color-head-subtitle);
+    font-weight: 300;
+    margin: 0;
+}
+
+.patient-location {
+    color: var(--color-head-subtitle);
+    font-weight: 300;
+    margin: 0;  
+}
+
+.profile-button {
+    margin-block: 0;
+    margin-inline: auto 20px;
+}
+
+@media (max-width: 1100px) {
+    .photo-container img {
+        width: 100px;
+        height: 100px;
+    }
+
+    .patient-name {
+        font-size: 32px;
+    }
+
+    .photo-container {
+        margin-left: 0;
+    }
+
+    .profile-button .button {
+        padding: 8px 12px;
+        gap: 0;
+        font-size: 0;
+    }
+
+    .profile-button .button-logo-left {
+        object-fit: contain;
+        margin-left: 0;
+    }
+    
+    .profile-button .button-logo-right {
+        object-fit: contain;
+        margin-right: 0;
+    }
+}
+
+
+@media (max-width: 500px) {
+    .profile-card-container {
+        max-width: 100%;
+    }
+
+    .photo-details-container {
+        justify-content: center;
+    }
+
+    .patient-name {
+        font-size: 23px;
+    }
+
+    .email-location {
+        flex-direction: column;
+        gap: 7px;
+    }
+    
+    .profile-button .button {
+        padding: 8px 12px;
+        gap: 0;
+        font-size: 0;
+    }
+
+    .profile-button .button-logo-left {
+        object-fit: contain;
+        margin-left: 0;
+    }
+    
+    .profile-button .button-logo-right {
+        object-fit: contain;
+        margin-right: 0;
+    }
+}
+
+
+@media (max-width: 380px) {
+    .photo-container img {
+        width: 68px;
+        height: 68px;
+    }
+
+    .patient-name {
+        font-size: 20px;
+    }
+
+    .profile-button .button {
+        font-size: 14px;
+        padding: 6px 12px;
+        min-height: 32px;
+    }
+    
+    .profile-button .button {
+        padding: 8px 12px;
+        gap: 0;
+        font-size: 0;
+    }
+
+    .profile-button .button-logo-left {
+        object-fit: contain;
+        margin-left: 0;
+    }
+    
+    .profile-button .button-logo-right {
+        object-fit: contain;
+        margin-right: 0;
+    }
+}
