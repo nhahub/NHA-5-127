@@ -5,9 +5,9 @@ import "../stylesheets/Section.css"
 import Head_Title from '../../head_title/components/Head_Title'
 import Badge from '../../badge/components/Badge'
 
-export default function Section({title, subtitle, logo, positiveBadgeContent, negativeBadgeContent, curve, children}) {
+export default function Section({title, subtitle, logo, positiveBadge, negativeBadge, curve, highlight, children}) {
     return (
-        <div className='section-body'>
+        <div className={`section-body ${(highlight === 'positive' || highlight === 'negative') ? `${highlight}-highlight` : ''}`}>
             <div className="section-content">
                 {(title || subtitle || logo) && <Head_Title className='title' 
                 title={title}
@@ -15,15 +15,15 @@ export default function Section({title, subtitle, logo, positiveBadgeContent, ne
                 logo={logo}
                 />}
 
-                {(positiveBadgeContent && (
+                {(positiveBadge && (
                     <div className="badge">
-                        <Badge badgeContent={positiveBadgeContent} state="positive" />
+                        <Badge state="positive" />
                     </div>
                 ))
                 ||
-                (negativeBadgeContent && (
+                (negativeBadge && (
                     <div className="badge">
-                        <Badge badgeContent={negativeBadgeContent} state="negative" />
+                        <Badge state="negative" />
                     </div>
                 ))}
 

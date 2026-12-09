@@ -19,8 +19,8 @@
 
 .badge {
     position: absolute;
-    top: 21px;
-    right: 17px;
+    top: 7%;
+    right: 5%;
 }
 
 .curve {
@@ -31,4 +31,30 @@
     border-bottom-left-radius: 20px;
     border-bottom-right-radius: 20px;
     margin-top: -10px;
+}
+
+.positive-highlight {
+    border: 10px;
+    border-style: solid;
+    border-radius: 30px;
+    border-color: var(--color-badge-positive-background);
+}
+
+.negative-highlight {
+    border: 10px;
+    border-style: solid;
+    border-radius: 30px;
+    border-color: var(--color-badge-negative-background);
+}
+
+@media (max-width: 768px) {
+    .section-content {
+        padding: 12px;
+        gap: 5px;
+    }
+
+    .badge {
+        top: 5%;
+        right: 5%;
+    }
 }

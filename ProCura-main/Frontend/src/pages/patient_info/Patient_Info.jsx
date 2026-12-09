@@ -4,22 +4,31 @@ import './Patient_Info.css'
 import Disease_Navbar from '../../components/disease_navbar/components/Disease_Navbar'
 import Section from '../../components/section/components/Section'
 import Button from '../../components/button/components/Button'
-import { Outlet, useNavigate } from 'react-router-dom'
-import { apiRequest } from '../../lib/api'
+import General_Health_Input from './sections/components/General_Health_Input'
+import { Outlet, useLocation } from 'react-router-dom'
+import { apiRequest, getAuthToken } from '../../lib/api'
 import { useSettings } from '../../context/SettingsContext'
 import { useTranslation } from '../../i18n'
 import { convertMeasurement, unitForSystem } from '../../utils/measurements'
+import {
+    getPatientInputDiseaseType,
+    removeDiseaseNameFromError,
+} from '../../utils/disease-predictions'
 
 export default function Patient_Info({ onSave }) {
     const { units } = useSettings()
     const { t } = useTranslation()
-    const navigate = useNavigate()
+    const { pathname } = useLocation()
     const [formValues, setFormValues] = useState({})
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
+    const [success, setSuccess] = useState('')
+    const activeDiseaseType = getPatientInputDiseaseType(pathname)
 
     const handleInputChange = (event) => {
         const { name, value } = event.target
+        setError('')
+        setSuccess('')
         setFormValues((currentValues) => ({
         ...currentValues,
         [name]: value,
@@ -29,6 +38,12 @@ export default function Patient_Info({ onSave }) {
     const handleSubmit = async (event) => {
         event.preventDefault()
         setError('')
+        setSuccess('')
+
+        if (!activeDiseaseType) {
+            setError(t('patientInfo.unknownDisease'))
+            return
+        }
 
         const form = event.currentTarget
         const invalidNumericInput = Array.from(
@@ -66,10 +81,10 @@ export default function Patient_Info({ onSave }) {
             if (
                 !Number.isFinite(systolic) ||
                 !Number.isFinite(diastolic) ||
-                systolic < 40 ||
-                systolic > 300 ||
-                diastolic < 20 ||
-                diastolic > 200
+                systolic < 80 ||
+                systolic > 220 ||
+                diastolic < 40 ||
+                diastolic > 140
             ) {
                 setError(t('patientInfo.invalidBloodPressureRange'))
                 return
@@ -79,9 +94,30 @@ export default function Patient_Info({ onSave }) {
                 return
             }
         }
+        
+        const hasDate = Boolean(formValues.date)
+        const hasTime = Boolean(formValues.time)
+        if (hasDate !== hasTime) {
+            setError(t('patientInfo.dateAndTimeRequired'))
+            return
+        }
+        let recordedAt
+        if (hasDate && hasTime) {
+            const recordedDate = new Date(`${formValues.date}T${formValues.time}`)
+            if (!Number.isFinite(recordedDate.getTime()) || recordedDate > new Date()) {
+                setError(t('patientInfo.recordedAtCannotBeFuture'))
+                return
+            }
+            recordedAt = recordedDate.toISOString()
+        }
 
         setSaving(true)
-        const token = localStorage.getItem('authToken')
+        const token = getAuthToken()
+        if (!token) {
+            setError(t('dashboard.signInRequired'))
+            setSaving(false)
+            return
+        }
         try {
             const { user } = await apiRequest('/auth/me', { token })
             const labValues = {}
@@ -130,6 +166,7 @@ export default function Patient_Info({ onSave }) {
                     smokingStatus: profile.smokingStatus === 'Yes' ? 'current' : 'never',
                     labValues,
                 },
+                ...(recordedAt ? { recordedAt } : {}),
             }
 
             const cachedId = localStorage.getItem('procuraPatientId')
@@ -153,23 +190,24 @@ export default function Patient_Info({ onSave }) {
             }
             localStorage.setItem('procuraPatientId', patientId)
             onSave?.(formValues)
+            setSuccess(t('patientInfo.dataSavedSuccessfully'))
 
             try {
-                const predictionResult = await apiRequest(`/patients/${patientId}/evaluate`, {
+                await apiRequest(`/patients/${patientId}/evaluate`, {
                     method: 'POST',
                     token,
                     body: JSON.stringify({
-                        type: ['general', 'cardiovascular', 'heart', 'copd', 'diabetes', 'liver'],
+                        type: activeDiseaseType,
                     }),
                 })
-                if (predictionResult.errors?.length) {
-                    const unavailableTypes = predictionResult.errors
-                        .map(({ type }) => type)
-                        .join(', ')
-                    setError(`Patient data was saved, but predictions are unavailable for: ${unavailableTypes}.`)
-                }
+                setSuccess(t('patientInfo.predictionMeasuredSuccessfully'))
             } catch (predictionError) {
-                setError(`Patient data was saved, but prediction refresh failed: ${predictionError.message}`)
+                setError(t('patientInfo.predictionRefreshFailed', {
+                    message: removeDiseaseNameFromError(
+                        predictionError.message,
+                        activeDiseaseType,
+                    ),
+                }))
             }
         } catch (requestError) {
             setError(requestError.message)
@@ -177,38 +215,40 @@ export default function Patient_Info({ onSave }) {
             return
         }
         setSaving(false)
-        navigate('/patient-info/cardiovascular')
     }
 
-  return (
-    <div className='patient-info-container'>
-        <Disease_Navbar
-        routeStart={'/patient-info'}
-        />
+    return (
+        <div className='patient-info-container'>
+            <Disease_Navbar
+                routeStart={'/patient-info'}
+            />
 
-        <form className="patient-info-form" method='POST' noValidate onSubmit={handleSubmit}>
-            <div className="patient-info-grid">
-                <div className="patient-info-top-row">
-                    <div className="patient-info-dynamic-cell">
-                        <Outlet context={{formValues, handleInputChange}} />
+            <form className="patient-info-form" method='POST' noValidate onSubmit={handleSubmit}>
+                <div className="patient-info-grid">
+                    <div className="patient-info-top-row">
+                        <div className="patient-info-dynamic-cell">
+                            <Outlet context={{formValues, handleInputChange}} />
+                        </div>
+                        <General_Health_Input
+                            formValues={formValues}
+                            onInputChange={handleInputChange}
+                        />
                     </div>
 
-                   
-                </div>
-
-                <div className="patient-info-save-row">
-                    <Section
-                    title={'Save the new data:'}
-                    subtitle={'The new data will contribute to the predictions and your health tracking.'}
-                    >
-                        <div className="patient-info-save-content">
+                    <div className="patient-info-save-row">
+                        <Section
+                            title={t('patientInfo.saveTitle')}
+                            subtitle={t('patientInfo.saveSubtitle')}
+                        >
+                            <div className="patient-info-save-content">
                             
                             <Button
                             type="submit"
-                            buttonContent={saving ? 'Saving...' : 'Save Data'}
+                            buttonContent={saving ? t('patientInfo.saving') : t('patientInfo.save')}
                             disabled={saving}
                             />
                             {error && <p className="patient-info-error" role='alert'>{error}</p>}
+                            {success && <p className="patient-info-success" role='status'>{success}</p>}
                             
                         </div>
                     </Section>
@@ -216,5 +256,5 @@ export default function Patient_Info({ onSave }) {
             </div>
         </form>
     </div>
-  )
+    )
 }

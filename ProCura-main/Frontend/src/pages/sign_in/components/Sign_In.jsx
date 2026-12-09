@@ -3,21 +3,26 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import '../stylesheets/Sign_In.css'
 
-import ProCura_logo from '../../../assets/logos/Procura_Logo.svg'
+import Procura_Logo from '../../../assets/logos/Procura_Logo.svg'
 
-import About from '../../landing/sections/components/About'
-import Features from '../../landing/sections/components/Features'
-import Footer from '../../../components/footer/components/Footer'
-import ProCura_banner from "../../../assets/logos/ProCura_banner.svg"
+import Procura_Banner from "../../../assets/logos/Procura_Banner.svg"
 import { apiRequest, clearAuth } from '../../../lib/api'
 import { useTranslation } from '../../../i18n'
 import Eye_Closed from "../../../assets/icons/eye-slash.svg"
 import Eye_Open from "../../../assets/icons/eye.svg"
+import Eye_Closed_Dark from "../../../assets/icons/eye-slash_darkmode.svg"
+import Eye_Open_Dark from "../../../assets/icons/eye_darkmode.svg"
+import { useSettings } from '../../../context/SettingsContext'
+
 export default function Sign_In() {
 
     const navigate = useNavigate()
     const location = useLocation()
     const { t } = useTranslation()
+    const { theme } = useSettings()
+    const isDarkTheme = theme.toLowerCase() === 'dark'
+    const eyeClosedIcon = isDarkTheme ? Eye_Closed_Dark : Eye_Closed
+    const eyeOpenIcon = isDarkTheme ? Eye_Open_Dark : Eye_Open
 
     const [rememberMe, setRememberMe] = useState(false)
 
@@ -62,7 +67,7 @@ export default function Sign_In() {
 
             <div className="banner-container">
                 <img
-                    src={ProCura_banner}
+                    src={Procura_Banner}
                     alt="ProCura"
                     className="banner"
                     onClick={() => navigate('/get-started')}
@@ -149,7 +154,7 @@ export default function Sign_In() {
             onClick={() => setShowPassword(!showPassword)}
         >
             <img
-                src={showPassword ? Eye_Open : Eye_Closed}
+                src={showPassword ? eyeOpenIcon : eyeClosedIcon}
                 alt={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
             />
         </button>
@@ -209,7 +214,7 @@ export default function Sign_In() {
         
                     {/* Branding (bottom-left) */}
                     <div className="signin-branding">
-                        <img src={ProCura_logo} alt="ProCura" />
+                        <img src={Procura_Logo} alt="ProCura" />
                         <p>
                             {t('nav.slogan1')}
                             <br />

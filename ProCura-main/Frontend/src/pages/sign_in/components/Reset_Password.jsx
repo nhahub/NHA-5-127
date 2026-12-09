@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import '../stylesheets/Sign_In.css'
-import ProCura_banner from '../../../assets/logos/ProCura_banner.svg'
+import Procura_Banner from '../../../assets/logos/Procura_Banner.svg'
+import Procura_Logo from '../../../assets/logos/Procura_Logo.svg'
 import { apiRequest } from '../../../lib/api'
+import { useTranslation } from '../../../i18n'
 
 export default function Reset_Password() {
     const location = useLocation()
     const navigate = useNavigate()
+    const { t } = useTranslation()
     const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token') ?? '')
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
@@ -23,7 +26,7 @@ export default function Reset_Password() {
         event.preventDefault()
         setError('')
         if (password !== confirmPassword) {
-            setError('Passwords do not match.')
+            setError(t('auth.passwordsDoNotMatch'))
             return
         }
 
@@ -45,41 +48,51 @@ export default function Reset_Password() {
         <div className='signin-content'>
             <div className='banner-container'>
                 <img
-                    src={ProCura_banner}
+                    src={Procura_Banner}
                     alt='ProCura'
                     className='banner'
                     onClick={() => navigate('/get-started')}
                 />
             </div>
+            <svg
+                className="signin-shapes"
+                viewBox="0 0 1000 700"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+            >
+                <path d="M560 0 C700 15 790 80 790 170 C790 240 900 280 1000 296 L1000 0 Z" />
+                <path d="M0 430 C90 540 190 585 260 568 C330 550 380 565 400 600 C412 625 414 670 416 700 L0 700 Z" />
+                <path d="M1000 507 C930 540 895 580 895 610 C895 650 840 685 790 700 L1000 700 Z" />
+            </svg>
             <div className='signin-page'>
                 <section className='signin-card password-reset-card'>
                     <div className='signin-heading'>
-                        <h2>Reset your password</h2>
-                        <p>Choose a new password with at least 12 characters.</p>
+                        <h2>{t('auth.resetTitle')}</h2>
+                        <p>{t('auth.resetSubtitle')}</p>
                     </div>
 
                     {!token && (
                         <p className='auth-feedback error' role='alert'>
-                            This reset link is missing or invalid. Request a new one.
+                            {t('auth.invalidResetLink')}
                         </p>
                     )}
                     {error && <p className='auth-feedback error' role='alert'>{error}</p>}
                     {completed ? (
                         <>
                             <p className='auth-feedback success' role='status'>
-                                Your password has been reset. You can now sign in.
+                                {t('auth.resetDone')}
                             </p>
                             <button
                                 className='signin-submit'
                                 type='button'
                                 onClick={() => navigate('/sign-in')}
                             >
-                                Go to Sign In
+                                {t('auth.goToSignIn')}
                             </button>
                         </>
                     ) : token && (
                         <form className='signin-form' onSubmit={handleSubmit}>
-                            <label className='auth-form-label' htmlFor='new-password'>New password</label>
+                            <label className='auth-form-label' htmlFor='new-password'>{t('auth.newPassword')}</label>
                             <input
                                 id='new-password'
                                 type='password'
@@ -90,7 +103,7 @@ export default function Reset_Password() {
                                 onChange={(event) => setPassword(event.target.value)}
                                 required
                             />
-                            <label className='auth-form-label' htmlFor='confirm-password'>Confirm new password</label>
+                            <label className='auth-form-label' htmlFor='confirm-password'>{t('auth.confirmNewPassword')}</label>
                             <input
                                 id='confirm-password'
                                 type='password'
@@ -102,16 +115,24 @@ export default function Reset_Password() {
                                 required
                             />
                             <button className='signin-submit' type='submit' disabled={submitting}>
-                                {submitting ? 'Resetting...' : 'Reset password'}
+                                {submitting ? t('auth.resetting') : t('auth.resetPassword')}
                             </button>
                         </form>
                     )}
 
                     <div className='signin-footer'>
-                        Need another link?
-                        <button type='button' onClick={() => navigate('/forgot-password')}>Request reset</button>
+                        {t('auth.needAnotherLink')}
+                        <button type='button' onClick={() => navigate('/forgot-password')}>{t('auth.requestReset')}</button>
                     </div>
                 </section>
+            </div>
+            <div className="signin-branding">
+                <img src={Procura_Logo} alt="ProCura" />
+                <p>
+                    {t('nav.slogan1')}
+                    <br />
+                    {t('nav.slogan2')}
+                </p>
             </div>
         </div>
     )

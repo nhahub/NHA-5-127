@@ -1,53 +1,21 @@
-# Navbar.jsx
+# Navbar
 
-## Folder Structure
+`Navbar` is the main navigation inside the authenticated application layout.
 
-```text
-src/
-└── components/
-    └── navbar/
-        ├── Navbar.jsx
-        ├── Navbar.css
-        └── Navbar_README.md
-```
-
-Navbar is a self-closing component that provides a navigaation bar to navigate between different pages of the website.
-
-## Basic Usage
+## Usage
 
 ```jsx
-import Navbar from './components/navbar/Navbar'
-
-function Example() {
-    return (
-        <Navbar />
-    );
-}
-```
-
-## Props
-
-Navbar does not accept props; its labels, icons, and destinations are defined within the component.
-
-| Prop | Type | Default | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| — | — | — | — | This component has no configurable props. |
-
-## Examples / Variations
-
-```jsx
-// Render the application's navigation bar.
 <Navbar />
 ```
 
-## Notes & Caveats
+It provides links to:
 
-### Supported Cases
-- Render `Navbar` inside the application's React Router provider.
-- The Dashboard link is active at `/` and on dashboard routes.
-- Patient Info, Settings, and Profile navigate to their configured paths.
+- Dashboard: `/dashboard`
+- Patient Info: `/patient-info`
+- Patient History: `/patient-history`
+- Settings: `/settings`
+- Profile: `/profile`
 
-### Caveats
-- The navigation destinations and labels are currently defined in the component; there are no props for customizing them.
-- The brand logo links to `/`.
-- The component depends on the application's router and corresponding route definitions.
+The ProCura logo is a link to `/`. The Dashboard link is also active on dashboard subpages.
+
+The component uses React Router and translated navigation labels. It must be rendered inside a React Router provider.

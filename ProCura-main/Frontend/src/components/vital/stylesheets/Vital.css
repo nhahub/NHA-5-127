@@ -47,3 +47,26 @@
 .danger {
     color: red;
 }
+
+@media (max-width: 768px) {
+    .vital-value {
+        flex-direction: column;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .value {
+        font-size: clamp(20px, 8vw, 35px);
+    }
+
+    .unit {
+        font-size: clamp(12px, 4vw, 16px);
+    }
+
+    .normal-range {
+        min-width: 0;
+        font-size: clamp(11px, 3.4vw, 14px);
+        overflow-wrap: anywhere;
+    }
+}

@@ -24,9 +24,10 @@ export default function Blood_Glucose({ vitals }) {
         <Section
         title={t('dashboard.bloodGlucose')}
         logo={Blood_Glucose_icon}
-        positiveBadgeContent={hasReading && isNormal ? t('dashboard.normal') : undefined}
-        negativeBadgeContent={hasReading && !isNormal ? t('dashboard.abnormal') : undefined}
+        positiveBadge={hasReading && isNormal}
+        negativeBadge={hasReading && !isNormal}
         curve={Blood_Glucose_Card_Curve}
+        highlight={hasReading && isNormal ? 'positive' : hasReading && !isNormal ? 'negative' : undefined}
         >
             <Vital 
             unit={units.bloodGlucoseUnit}

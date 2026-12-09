@@ -1,4 +1,4 @@
-export function getAgeFromDateOfBirth(dateOfBirth) {
+export function getAgeFromDateOfBirth(dateOfBirth, today = new Date()) {
   if (typeof dateOfBirth !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
     return null
   }
@@ -11,7 +11,6 @@ export function getAgeFromDateOfBirth(dateOfBirth) {
     return null
   }
 
-  const today = new Date()
   const hadBirthdayThisYear =
     today.getUTCMonth() > birthDate.getUTCMonth() ||
     (today.getUTCMonth() === birthDate.getUTCMonth() &&

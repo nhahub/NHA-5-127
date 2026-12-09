@@ -17,7 +17,7 @@
     grid-template-columns: auto 1fr;
     grid-template-areas: "navbar main";
     min-height: 100vh;
-    gap: 27px;
+    gap: 16px;
     position: relative;
 }
 
@@ -31,16 +31,109 @@
     min-width: 0; 
 }
 
+.main-page {
+    min-width: 0;
+}
+
 .signout {
     position: absolute;
     inset-block-start: var(--layout-padding-y);
     inset-inline-end: var(--layout-padding-x);
 }
 
+@media (min-width: 769px) and (max-width: 1100px) {
+    .layout-container {
+        --layout-padding-x: 20px;
+        --layout-padding-y: 20px;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 20px;
+        padding: var(--layout-padding-y) var(--layout-padding-x);
+    }
+
+    .layout-container::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            var(--layout-background-image),
+            var(--color-app-background);
+        background-position: bottom center, center;
+        background-repeat: no-repeat, no-repeat;
+        background-size: contain, cover;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) and (orientation: portrait) {
+    .layout-container {
+        --layout-padding-x: 20px;
+        --layout-padding-y: 20px;
+        --mobile-navbar-height: 84px;
+        --mobile-layout-background-image: url(../../../assets/images/Phone_Tablet_Layout_Background.svg);
+
+        padding: 24px var(--layout-padding-x) var(--layout-padding-y);
+        background: transparent;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 1fr;
+        grid-template-areas: "main";
+        gap: 0;
+        isolation: isolate;
+    }
+
+    .layout-container::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            var(--mobile-layout-background-image),
+            var(--color-app-background);
+        background-position: bottom center, center;
+        background-repeat: no-repeat, no-repeat;
+        background-size: contain, cover;
+    }
+
+    .main-content {
+        padding-bottom: calc(var(--mobile-navbar-height) + var(--layout-padding-y));
+    }
+
+    html[data-theme="dark"] .layout-container {
+        --mobile-layout-background-image: url(../../../assets/images/Phone_Tablet_Layout_Background_Dark.svg);
+        background: transparent;
+    }
+}
+
 @media (max-width: 768px) {
     .layout-container {
         --layout-padding-x: 12px;
         --layout-padding-y: 12px;
+        --mobile-navbar-height: 70px;
+        --mobile-layout-background-image: url(../../../assets/images/Phone_Tablet_Layout_Background.svg);
+
+        padding: 24px var(--layout-padding-x) var(--layout-padding-y);
+        background: transparent;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 1fr;
+        grid-template-areas: "main";
+        gap: 0;
+        isolation: isolate;
+    }
+
+    .layout-container::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            var(--mobile-layout-background-image),
+            var(--color-app-background);
+        background-position: bottom center, center;
+        background-repeat: no-repeat, no-repeat;
+        background-size: contain, cover;
     }
 
     .signout .button {
@@ -59,23 +152,69 @@
         margin-right: 0;
     }
 
-    .layout-container {
-        padding: 24px 12px;
-        
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 1fr auto;
-        grid-template-areas: 
-            "main"
-            "navbar";
-        gap: 24px;
+    .main-content {
+        padding-bottom: calc(var(--mobile-navbar-height) + var(--layout-padding-y));
+    }
 
-        background-image: 
-        url(../../../assets/images/Phone_Tablet_Layout_Background_Dark.svg),
-        var(--color-app-background);
-        background-position: bottom center, center;
-        background-repeat: no-repeat, no-repeat;
-        background-size: contain, cover;
-        background-attachment: fixed, fixed;
+    html[data-theme="dark"] .layout-container {
+        --mobile-layout-background-image: url(../../../assets/images/Phone_Tablet_Layout_Background_Dark.svg);
+        background: transparent;
+    }
+}
+
+@media (max-width: 500px) {
+    .layout-container {
+        padding-top: 16px;
+        --mobile-navbar-height: 60px;
+    }
+}
+
+@media (max-width: 768px),
+       (min-width: 769px) and (max-width: 1024px) and (orientation: portrait) {
+    .main-page-next {
+        animation: main-page-enter-from-right 220ms ease-out both;
+    }
+
+    .main-page-previous {
+        animation: main-page-enter-from-left 220ms ease-out both;
+    }
+
+    .main-page-next.main-page-rtl {
+        animation-name: main-page-enter-from-left;
+    }
+
+    .main-page-previous.main-page-rtl {
+        animation-name: main-page-enter-from-right;
+    }
+}
+
+@keyframes main-page-enter-from-right {
+    from {
+        opacity: 0.6;
+        transform: translateX(28px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes main-page-enter-from-left {
+    from {
+        opacity: 0.6;
+        transform: translateX(-28px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .main-page-next,
+    .main-page-previous {
+        animation-duration: 1ms;
     }
 }

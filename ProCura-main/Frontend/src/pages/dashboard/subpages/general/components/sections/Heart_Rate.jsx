@@ -20,9 +20,10 @@ export default function Heart_Rate({ vitals }) {
         <Section
         title={t('dashboard.heartRate')}
         logo={Heart_Rate_icon}
-        positiveBadgeContent={hasReading && isNormal ? t('dashboard.normal') : undefined}
-        negativeBadgeContent={hasReading && !isNormal ? t('dashboard.abnormal') : undefined}
+        positiveBadge={hasReading && isNormal}
+        negativeBadge={hasReading && !isNormal}
         curve={Heart_Rate_Card_Curve}
+        highlight={hasReading && isNormal ? 'positive' : hasReading && !isNormal ? 'negative' : undefined}
         >
             <Vital 
             value={hasReading ? heartRate : '—'}

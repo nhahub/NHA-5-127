@@ -1,65 +1,18 @@
-# Badge.jsx
+# Badge
 
-## Folder Structure
+`Badge` shows a check or warning icon for a status. It does not add text or decide whether a status is positive or negative.
 
-```text
-src/
-└── components/
-    └── badge/
-        ├── components/
-        │   └── Badge.jsx
-        ├── stylesheets/
-        │   └── Badge.css
-        └── README/
-            └── Badge_README.md
-```
-
-Badge is a self-closing component that provides a visual badge that shows the state of the health aspect through a positive state or negative state.
-
-## Basic Usage
+## Usage
 
 ```jsx
-import Badge from './components/badge/components/Badge'
-
-function Example() {
-    return (
-        <Badge 
-        badgeContent="Normal"
-        state="positive"
-        />
-    );
-}
+<Badge state="positive" />
+<Badge state="negative" />
 ```
 
 ## Props
 
-| Prop | Type | Default | Required | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `badgeContent` | `string` | — | Yes | The text that the badge will display. |
-| `state` | `string` | — | Yes | previews the badge in a green theme if the value passed to this prop was `'positive'`, a red theme if the value passed to this prop was `'negative'`, or a grey neutral theme if the value passed to this prop was anything else. |
+| Prop | Values | Description |
+| :--- | :--- | :--- |
+| `state` | `"positive"` or `"negative"` | Shows the matching status icon. Any other value shows no icon. |
 
-## Examples / Variations
-```jsx
-    // A green themed badge displaying "Good"
-    <Badge 
-    badgeContent="Good"
-    state="positive"
-    />
-
-    // A red themed badge displaying "Abnormal"
-    <Badge 
-    badgeContent="Abnormal"
-    state="negative"
-    />
-```
-
-## Notes & Caveats
-
-### Supported Cases
-- Use `state="positive"` for a positive-style badge.
-- Use `state="negative"` for a negative-style badge.
-- `badgeContent` is displayed as the badge text.
-
-### Caveats
-- Pass `state` as either `"positive"` or `"negative"`; other values have a neutral style.
-- The component displays the supplied content and does not determine the health state itself.
+The component includes separate light and dark theme icons. CSS selects the icon for the active theme.

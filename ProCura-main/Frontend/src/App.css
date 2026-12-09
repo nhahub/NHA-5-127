@@ -17,7 +17,7 @@
     --color-secondary-text: #383573;
     --color-input-background: #ffffff;
     --color-input-border: #cccccc;
-    --color-soft-surface: #eef0ff;
+    --color-soft-surface: #DCE8FC;
 
     font-family: "Inter", sans-serif;
 
@@ -56,10 +56,45 @@ html[data-theme="dark"] {
     --color-badge-neutral-text: #D0D7DE;
 }
 
+body,
+.layout-container,
+.auth-layout-container,
+.layout-container::before {
+    transition:
+        background 220ms ease,
+        background-image 220ms ease;
+}
+
 * {
     padding: 0;
     margin: 0;
     box-sizing: border-box;
+    transition:
+        color 220ms ease,
+        background-color 220ms ease,
+        border-color 220ms ease,
+        box-shadow 220ms ease,
+        fill 220ms ease,
+        stroke 220ms ease;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 1ms;
+    }
 }
 
 html[data-theme="dark"] body {
@@ -69,17 +104,13 @@ html[data-theme="dark"] body {
 }
 
 html[data-theme="dark"] .layout-container {
-    background: var(--color-app-background);
+    background-image: var(--color-app-background);
 }
 
 html[data-theme="dark"] .section-body,
 html[data-theme="dark"] .navbar-container,
 html[data-theme="dark"] .disease-navbar-container {
     background-color: var(--color-surface);
-}
-
-html[data-theme="dark"] .navbar-container {
-    background-image: none;
 }
 
 html[data-theme="dark"] .nav-item-active {
@@ -194,6 +225,17 @@ html[data-theme="dark"] .footer-bottom {
 html[data-theme="dark"] .signin-shapes,
 html[data-theme="dark"] .signup-shapes {
     fill: var(--color-soft-surface);
+}
+
+html[dir="rtl"] .signin-field label,
+html[dir="rtl"] .signup-field label,
+html[dir="rtl"] .auth-form-label {
+    text-align: right;
+}
+
+html[dir="rtl"] .signin-shapes,
+html[dir="rtl"] .signup-shapes {
+    transform: scaleX(-1);
 }
 
 html[data-theme="dark"] .signin-card,

@@ -2,20 +2,25 @@
 
 .badge-container {
     display: flex;
-    justify-content: center;
     align-items: center;
-    width: auto;
-    padding: 0 10px;
-    height: auto;
-    border-radius: 30px;
+    justify-content: center;
 }
 
-.badge-content {
-    font-family: "Inter", sans-serif;
-    font-size: 14px;
-    font-weight: normal;
-    text-align: center;
-    line-height: 25px;
+.badge-symbol {
+    width: 40px;
+    height: 40px;
+}
+
+html[data-theme='light'] .darkmode-badge {
+    display: none;
+}
+
+html[data-theme='dark'] .lightmode-badge {
+    display: none;
+}
+
+.invisible {
+    display: none;
 }
 
 .positive-badge {
@@ -31,4 +36,18 @@
 .neutral-badge {
     background-color: var(--color-badge-neutral-background);
     color: var(--color-badge-neutral-text);
+}
+
+@media (max-width: 768px) {
+    .badge-symbol {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+@media (max-width: 500px) {
+    .badge-symbol {
+        width: 30px;
+        height: 30px;
+    }
 }

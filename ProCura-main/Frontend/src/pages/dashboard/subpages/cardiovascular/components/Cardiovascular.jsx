@@ -1,7 +1,7 @@
 import React from 'react'
 
 import '../../../Dashboard.css'
-import Disease_Prediction_Dashboard from '../../../components/Disease_Prediction_Dashboard'
+import Disease_Prediction_Dashboard from '../../../../../components/disease_prediction_dashboard/components/Disease_Prediction_Dashboard'
 import { useTranslation } from '../../../../../i18n'
 
 export default function Cardiovascular() {

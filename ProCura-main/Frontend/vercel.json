@@ -1,0 +1,8 @@
+{
+    "rewrites": [
+        {
+        "source": "/api/:path*",
+        "destination": "https://vercelpro-production.up.railway.app/api/:path*"
+        }
+    ]
+}

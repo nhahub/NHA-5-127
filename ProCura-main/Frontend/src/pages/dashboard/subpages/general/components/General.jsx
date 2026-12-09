@@ -5,7 +5,7 @@ import '../../../Dashboard.css'
 import Blood_Pressure from './sections/Blood_Pressure'
 import Heart_Rate from './sections/Heart_Rate'
 import Blood_Glucose from './sections/Blood_Glucose'
-import Disease_Prediction_Dashboard from '../../../components/Disease_Prediction_Dashboard'
+import Disease_Prediction_Dashboard from '../../../../../components/disease_prediction_dashboard/components/Disease_Prediction_Dashboard'
 import { useTranslation } from '../../../../../i18n'
 import { apiRequest, getAuthToken } from '../../../../../lib/api'
 
@@ -48,7 +48,7 @@ export default function General() {
     }, [t])
 
     return (
-        <div className='dashboard-grid'>
+        <div className='dashboard-grid general-dashboard-grid'>
             <Blood_Pressure vitals={vitals} error={error} />
             <Heart_Rate vitals={vitals} />
             <Blood_Glucose vitals={vitals} />

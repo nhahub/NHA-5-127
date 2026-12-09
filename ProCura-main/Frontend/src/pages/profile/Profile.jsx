@@ -3,9 +3,9 @@ import React from 'react'
 import './Profile.css';
 import Head_Title from '../../components/head_title/components/Head_Title'
 import Profile_Page_Title_logo from '../../assets/icons/Profile_Page_Title_logo.svg'
-import Profile_Card from './sections/Profile_Card'
-import Personal_info from './sections/Personal_info'
-import HealthLifeStyle from './sections/HealthLifeStyle'
+import Profile_Card from './sections/components/Profile_Card'
+import Personal_info from './sections/components/Personal_info'
+import HealthLifeStyle from './sections/components/HealthLifeStyle'
 import { useTranslation } from '../../i18n'
 
 export default function Profile() {

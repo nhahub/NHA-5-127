@@ -7,7 +7,7 @@ import Head_Title from '../../head_title/components/Head_Title';
 import Dashboard_Page_Title_logo from '../../../assets/icons/Dashboard_Page_Title_logo.svg'
 import Patient_Info_Page_Title_logo from '../../../assets/icons/Patient_Info_Page_Title_logo.svg'
 
-import { apiRequest } from '../../../lib/api'
+import { apiRequest, getAuthToken } from '../../../lib/api'
 import { useTranslation } from '../../../i18n'
 
 export default function Disease_Navbar({routeStart}) {
@@ -43,7 +43,7 @@ export default function Disease_Navbar({routeStart}) {
 
     useEffect(() => {
         if (routeStart !== '/dashboard') return
-        const token = localStorage.getItem('authToken') ?? sessionStorage.getItem('authToken')
+        const token = getAuthToken()
         if (!token) return
         let isMounted = true
         apiRequest('/auth/me', { token })

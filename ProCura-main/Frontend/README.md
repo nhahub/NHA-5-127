@@ -1,170 +1,74 @@
-# ProCura
+# ProCura Frontend
 
-ProCura is a React application built with Vite. It includes a landing page, dashboard, patient information, profile, settings, and a shared application layout.
+This folder contains the ProCura React website. It is built with Vite and React and communicates with the backend through the `/api` path.
 
-The sign-in and sign-up pages use the Express API in `Backend/`. Successful registration/login returns a JWT; the frontend uses that token for protected profile and patient-record requests. Account and profile information, plus saved patient health inputs, are persisted by the backend in MongoDB. The token and the current patient-record ID are stored in browser storage for API access; they are not the database records themselves.
+## Run locally
 
-## Requirements
+Requirements:
 
-- [Node.js](https://nodejs.org/) (npm is included)
-- [Git](https://git-scm.com/)
-- [GitHub CLI](https://cli.github.com/) for creating pull requests from the command line (optional)
-
-## Get started
-
-Clone the repository, install its dependencies, and start the development server:
+- Node.js
+- npm
 
 ```powershell
-git clone https://github.com/hadymohamed1371/ProCura.git
-cd ProCura
+cd Frontend
 npm install
 npm run dev
 ```
 
-Vite prints the local URL in the terminal. To check a production build or run the linter:
+Available commands:
 
 ```powershell
-npm run build
-npm run lint
+npm run dev      # Start the development server
+npm run build    # Create the production build
+npm run preview  # Preview the production build
+npm run lint     # Check the source with oxlint
 ```
 
-## Backend connection
+The development server proxies `/api` to the backend host in `vite.config.js`. The Vercel deployment forwards `/api` to the same backend through `vercel.json`.
 
-Start MongoDB and the backend API by following [the Backend README](../Backend/README.md). During Vite development, API requests use the same origin and are proxied to `http://localhost:5000`, so no frontend environment file is required for a local backend. For a deployed frontend, set `VITE_API_BASE_URL` in the build environment to the API base URL (for example, `https://api.example.com/api`):
+## Main pages
 
-```env
-VITE_API_BASE_URL=https://api.example.com/api
-```
+- **Landing page:** Introduces ProCura and links to account registration and sign-in.
+- **Dashboard:** Shows saved vital signs and health-risk predictions. It includes a general overview and cardiovascular, COPD, diabetes, heart, and liver sections.
+- **Patient information:** Collects general health details and disease-specific inputs. Saving creates or updates the saved patient record and requests an evaluation.
+- **Patient history:** Displays the saved patient profile and the available prediction history.
+- **Profile:** Shows account details, lifestyle information, and a profile image. The profile editor lets the user update them.
+- **Settings:** Changes English or Arabic language, light or dark theme, and measurement units.
 
-Restart Vite after changing environment variables. Sign up or sign in to receive a token, then save profile changes or patient information using the existing forms. Patient-info values are sent to the backend only when **Save Data** is selected. Risk evaluations are currently an API capability; the dashboard does not yet call the evaluation endpoint.
+Dashboard, patient information, patient history, profile, and settings require sign-in.
 
-## Project structure
+## Routes
+
+| Route | Purpose |
+| :--- | :--- |
+| `/` | Landing page |
+| `/sign-in` | Sign in |
+| `/sign-up` | Create an account |
+| `/forgot-password` | Request a password-reset email |
+| `/reset-password` | Set a new password |
+| `/dashboard` | General health dashboard |
+| `/dashboard/:disease` | Disease dashboard |
+| `/patient-info/:disease` | Health information form |
+| `/patient-history` | Saved health profile and predictions |
+| `/settings` | Language, theme, and unit preferences |
+| `/profile` | View the profile |
+| `/profile/edit` | Edit the profile |
+
+The supported disease routes are `cardiovascular`, `chronic-obstructive-pulmonary`, `diabetes`, `heart`, and `liver`.
+
+## Project layout
 
 ```text
-ProCura/
-├── index.html
+Frontend/
+├── src/
+│   ├── App.jsx       # Application routes
+│   ├── components/   # Shared layouts and UI components
+│   ├── context/      # Language, theme, and unit settings
+│   ├── i18n/         # English and Arabic translations
+│   ├── lib/          # API request helper
+│   ├── pages/        # Website pages
+│   └── utils/        # Shared utilities
 ├── package.json
-├── package-lock.json
 ├── vite.config.js
-└── src/
-    ├── App.jsx
-    ├── App.css
-    ├── index.css
-    ├── main.jsx
-    ├── assets/
-    │   ├── icons/
-    │   ├── images/
-    │   └── logos/
-    ├── components/
-    │   ├── Layout/
-    │   │   ├── components/
-    │   │   │   ├── Auth_Layout.jsx
-    │   │   │   └── Layout.jsx
-    │   │   └── stylesheets/
-    │   │       ├── Auth_Layout.css
-    │   │       └── Layout.css
-    │   ├── badge/
-    │   │   ├── components/
-    │   │   │   └── Badge.jsx
-    │   │   ├── stylesheets/
-    │   │   │   └── Badge.css
-    │   │   └── README/
-    │   │       └── Badge_README.md
-    │   ├── button/
-    │   │   ├── Button.jsx
-    │   │   ├── stylesheets/
-    │   │   │   └── Button.css
-    │   │   └── README/
-    │   │       └── Button_README.md
-    │   ├── disease_navbar/
-    │   │   ├── Disease_Navbar.jsx
-    │   │   ├── Disease_Navbar.css
-    │   │   └── Disease_Navbar_README.md
-    │   ├── footer/
-    │   │   ├── components/
-    │   │   │   └── Footer.jsx
-    │   │   └── stylesheet/
-    │   │       └── Footer.css
-    │   ├── head_title/
-    │   │   ├── Head_Title.jsx
-    │   │   ├── stylesheets/
-    │   │   │   └── Head_Title.css
-    │   │   └── README/
-    │   │       └── Head_Title_README.md
-    │   ├── navbar/
-    │   │   ├── Navbar.jsx
-    │   │   ├── Navbar.css
-    │   │   └── Navbar_README.md
-    │   ├── section/
-    │   │   ├── Section.jsx
-    │   │   ├── stylesheets/
-    │   │   │   └── Section.css
-    │   │   └── README/
-    │   │       └── Section_README.md
-    │   └── vital/
-    │       ├── components/
-    │       │   └── Vital.jsx
-    │       ├── stylesheets/
-    │       │   └── Vital.css
-    │       └── README/
-    │           └── Vital_README.md
-    └── pages/
-        ├── landing/
-        │   ├── Landing_Page.jsx
-        │   └── sections/
-        │       ├── components/
-        │       │   ├── About.jsx
-        │       │   ├── Features.jsx
-        │       │   └── Get_Started.jsx
-        │       └── stylesheets/
-        ├── sign_in/
-        │   ├── components/
-        │   │   └── Sign_In.jsx
-        │   └── stylesheets/
-        ├── sign_up/
-        │   ├── components/
-        │   │   └── Sign_Up.jsx
-        │   └── stylesheets/
-        ├── dashboard/
-        │   ├── Dashboard.jsx
-        │   ├── sections/
-        │   │   ├── components/
-        │   │   └── stylesheets/
-        │   └── subpages/
-        │       ├── components/
-        │       └── stylesheets/
-        ├── patient_info/
-        ├── profile/
-        ├── edit_profile/
-        └── settings/
+└── vercel.json
 ```
-
-- `src/main.jsx` starts the React application.
-- `src/App.jsx` defines the application routes. `/get-started`, `/sign-in`, and `/sign-up` use `Auth_Layout`; `/` and the dashboard, patient information, settings, and profile routes use the shared `Layout`.
-- `src/components/` contains reusable interface components and the shared layout. Some component code and stylesheets are organized into `components/` and `stylesheets/` subfolders.
-- `src/pages/` contains page-level components.
-- `src/assets/` contains images, logos, and icons.
-
-## Create a branch, push changes, and open a pull request
-
-Run these commands from the repository directory in PowerShell, Command Prompt, or another terminal. Start from the latest `main` branch and replace the example branch name and commit message with ones that describe your changes.
-
-```powershell
-git switch main
-git pull origin main
-git switch -c feature/short-description
-
-# After making your changes:
-git status
-git add .
-git commit -m "Describe your changes"
-git push -u origin feature/short-description
-```
-
-If you have authenticated with GitHub CLI (`gh auth login`), create a pull request targeting `main`:
-
-```powershell
-gh pr create --base main --title "Describe your changes" --body "Summarize what changed and why."
-```
-
-Alternatively, after pushing your branch, open the repository on GitHub and use the prompt to create a pull request. Select `main` as the base branch and your feature branch as the compare branch.
