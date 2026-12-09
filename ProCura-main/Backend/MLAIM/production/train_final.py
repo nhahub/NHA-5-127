@@ -87,6 +87,11 @@ def main():
         "input_ranges": {c: (float(raw_X[c].min()), float(raw_X[c].max())) for c in raw_X.columns},
         "lgbm_params": LGBM_PARAMS,
         "missing_robust": True,
+        "dataset_integrity": {
+            "exact_source_duplicates_removed": True,
+            "identical_feature_profiles_grouped_across_splits": True,
+            "prediabetes_is_not_a_positive_target": True,
+        },
         "lab_mappable": LAB_MAPPABLE,
         "survey_only": SURVEY_ONLY,
         "mask_rates": {"survey": MASK_SURVEY_RATE, "mappable": MASK_MAPPABLE_RATE},

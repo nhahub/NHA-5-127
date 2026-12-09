@@ -8,7 +8,7 @@ Handles:
   * arbitrary key names via alias map + fuzzy fallback (`difflib`)
   * three JSON shapes: {name: value}, {name: {value, unit}}, [{test, value, unit}]
   * unit conversion (mmol/L, lbs, cm/ft-in) and "120/80" BP strings
-  * AHA cutoffs: HighBP=1 if sys>=130 or dia>=80; HighChol=1 if total>=200 mg/dL
+  * survey features are kept distinct from one-time lab measurements
   * missing fields -> NaN (never fabricated), with provenance per field
 
 Glucose / HbA1c have NO slot in the current 21-feature CDC model, so they are
@@ -36,13 +36,6 @@ CDC_FEATURES = [
     "HvyAlcoholConsump", "AnyHealthcare", "NoDocbcCost", "GenHlth",
     "MentHlth", "PhysHlth", "DiffWalk", "Sex", "Age", "Education", "Income",
 ]
-
-# AHA-style cutoffs .
-SYS_CUTOFF = 130.0
-DIA_CUTOFF = 80.0
-TOTAL_CHOL_CUTOFF = 200.0  # mg/dL
-LDL_FALLBACK_CUTOFF = 130.0  # used only when total cholesterol is absent
-
 
 def _norm_key(k: str) -> str:
     k = str(k).lower().strip()
@@ -226,15 +219,25 @@ def normalize_labs(lab_json: Any) -> dict:
                 prov[c] = f"from '{raw_name}' (converted {old_val:g} mmol/mol IFCC -> {num}% NGSP)"
                 canon[c] = num
                 continue
+        elif c == "weight":
+            unit_hint = f"{ublob} {raw_name}"
+            converted_weight = _weight_to_kg(num, unit_hint)
+            if converted_weight != num:
+                num = converted_weight
+                prov[c] = f"from '{raw_name}' (converted lb to kg)"
         canon[c] = num
-        prov[c] = f"from '{raw_name}'{' (fuzzy)' if fuzzy else ''}"
-    # height/weight unit normalization: detect lbs / cm / ft-in from provenance blob
+        if c not in prov:
+            prov[c] = f"from '{raw_name}'{' (fuzzy)' if fuzzy else ''}"
     return {"canonical": canon, "provenance": prov,
             "unknown_fields": unknown, "fuzzy_matched": fuzzy_used}
 
 
-def _weight_to_kg(x: float) -> float:
-    return x / 2.20462 if x > 150 else x  # >150 must be lbs, not kg
+def _weight_to_kg(x: float, unit_blob: str = "") -> float:
+    """Convert only explicitly labeled pound values; never infer units from magnitude."""
+    unit = _norm_key(unit_blob)
+    if re.search(r"\b(?:lb|lbs|pound|pounds)\b", unit):
+        return x / 2.20462
+    return x
 
 
 def _height_to_m(x: float) -> float:
@@ -253,25 +256,23 @@ def labs_to_cdc(lab_json: Any) -> dict:
     warnings: list[str] = []
 
     if "systolic" in c or "diastolic" in c:
-        s, d = c.get("systolic"), c.get("diastolic")
-        flag = ((s is not None and s >= SYS_CUTOFF) or (d is not None and d >= DIA_CUTOFF))
-        cdc["HighBP"] = 1.0 if flag else 0.0
-        prov["HighBP"] = f"AHA rule sys>=130 or dia>=80 (sys={s}, dia={d})"
+        warnings.append(
+            "A measured blood-pressure reading cannot establish BRFSS HighBP "
+            "('ever told by a doctor'); that survey feature remains missing unless explicitly reported."
+        )
     if "total_chol" in c or "ldl" in c:
-        if "total_chol" in c:
-            cdc["HighChol"] = 1.0 if c["total_chol"] >= TOTAL_CHOL_CUTOFF else 0.0
-            prov["HighChol"] = f"total {c['total_chol']:.0f} mg/dL vs 200"
-        else:
-            cdc["HighChol"] = 1.0 if c["ldl"] >= LDL_FALLBACK_CUTOFF else 0.0
-            prov["HighChol"] = f"LDL fallback {c['ldl']:.0f} mg/dL vs 130"
         cdc["CholCheck"] = 1.0
         prov["CholCheck"] = "cholesterol panel present in labs"
+        warnings.append(
+            "A measured cholesterol result cannot establish BRFSS HighChol "
+            "('ever told by a doctor'); that survey feature remains missing unless explicitly reported."
+        )
     if "bmi" in c:
         cdc["BMI"] = float(c["bmi"])
         prov["BMI"] = prov.get("bmi", "direct BMI")
     elif "weight" in c and "height" in c:
         h = _height_to_m(float(c["height"]))
-        w = _weight_to_kg(float(c["weight"]))
+        w = float(c["weight"])
         if h > 0:
             cdc["BMI"] = w / (h * h)
             prov["BMI"] = f"computed {w:.1f}kg / {h:.2f}m^2"

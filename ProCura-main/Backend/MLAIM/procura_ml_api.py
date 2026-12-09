@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import math
+import os
+import secrets
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from Cardio_Packaging import load_model as load_cardio_model
 from Cardio_Packaging import predict_risk as predict_cardio
-from COPD_Packaging import load_model as load_copd_model
-from COPD_Packaging import predict_risk as predict_copd
+from copd_v2.COPD_Packaging import load_model as load_copd_model
+from copd_v2.COPD_Packaging import predict_risk as predict_copd
 from production.predict import load_model as load_diabetes_model
 from production.predict import predict_risk as predict_diabetes
 
@@ -38,6 +40,10 @@ MODEL_FEATURES = {
         "MentHlth", "PhysHlth", "DiffWalk", "Sex", "Age", "Education", "Income",
     },
 }
+MODEL_VERSIONS = {
+    "copd": "copd-lightgbm-v2",
+    "diabetes": "diabetes-lightgbm-v1",
+}
 DIABETES_BINARY_FEATURES = {
     "HighBP", "HighChol", "CholCheck", "Smoker", "Stroke", "HeartDiseaseorAttack",
     "PhysActivity", "Fruits", "Veggies", "HvyAlcoholConsump", "AnyHealthcare",
@@ -46,7 +52,8 @@ DIABETES_BINARY_FEATURES = {
 DIABETES_INTEGER_FEATURES = DIABETES_BINARY_FEATURES | {
     "GenHlth", "MentHlth", "PhysHlth", "Age", "Education", "Income",
 }
-COPD_INTEGER_FEATURES = {"_AGE80", "SEXVAR", "SMOKDAY2", "EXERANY2", "GENHLTH"}
+COPD_INTEGER_FEATURES = {"_AGE80", "SEXVAR", "SMOKE100", "SMOKDAY2", "EXERANY2", "GENHLTH"}
+COPD_OPTIONAL_FEATURES = {"SMOKE100"}
 
 
 class PredictionRequest(BaseModel):
@@ -79,7 +86,26 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ProCura ML Inference API", lifespan=lifespan)
+_DISABLE_DOCS = bool(
+    os.environ.get("RAILWAY_ENVIRONMENT")
+    or os.environ.get("NODE_ENV") == "production"
+    or os.environ.get("DISABLE_API_DOCS", "").lower() == "true"
+)
+app = FastAPI(
+    title="ProCura ML Inference API",
+    lifespan=lifespan,
+    docs_url=None if _DISABLE_DOCS else "/docs",
+    redoc_url=None if _DISABLE_DOCS else "/redoc",
+    openapi_url=None if _DISABLE_DOCS else "/openapi.json",
+)
+
+
+def verify_api_key(x_api_key: str | None = Header(default=None)) -> None:
+    expected_api_key = os.environ.get("ML_API_KEY", "").strip()
+    if not expected_api_key:
+        raise HTTPException(status_code=503, detail="Inference API authentication is not configured")
+    if x_api_key is None or not secrets.compare_digest(x_api_key, expected_api_key):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
 @app.get("/health")
@@ -87,7 +113,11 @@ def health() -> dict[str, str]:
     return {"status": "healthy"}
 
 
-@app.post("/predict/liver", response_model=PredictionResponse)
+@app.post(
+    "/predict/liver",
+    response_model=PredictionResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 def predict_liver(
     patient: PatientFeatures,
     request: Request,
@@ -106,6 +136,9 @@ def _validate_feature_set(model_type: ModelType, features: dict[str, float]) -> 
     expected = MODEL_FEATURES[model_type]
     missing = sorted(expected - features.keys())
     unexpected = sorted(features.keys() - expected)
+    if model_type == "copd":
+        missing = ["_AGE80"] if "_AGE80" not in features else []
+        unexpected = sorted(features.keys() - expected - COPD_OPTIONAL_FEATURES)
     if missing or unexpected:
         raise HTTPException(
             status_code=422,
@@ -114,7 +147,8 @@ def _validate_feature_set(model_type: ModelType, features: dict[str, float]) -> 
 
     if model_type == "copd":
         non_integer = sorted(
-            name for name in COPD_INTEGER_FEATURES if not features[name].is_integer()
+            name for name in COPD_INTEGER_FEATURES.intersection(features)
+            if not features[name].is_integer()
         )
         if non_integer:
             raise HTTPException(
@@ -154,7 +188,7 @@ def _validate_feature_set(model_type: ModelType, features: dict[str, float]) -> 
             raise HTTPException(status_code=422, detail={"out_of_range_features": invalid_ranges})
 
 
-@app.post("/predict/{model_type}")
+@app.post("/predict/{model_type}", dependencies=[Depends(verify_api_key)])
 def predict(model_type: ModelType, request: PredictionRequest) -> dict[str, Any]:
     features = request.features
     _validate_feature_set(model_type, features)
@@ -167,27 +201,49 @@ def predict(model_type: ModelType, request: PredictionRequest) -> dict[str, Any]
             model_version = prediction["model_version"]
         elif model_type == "copd":
             prediction = predict_copd(features)
-            score = prediction["Risk Score (%)"] / 100
+            risk_score = prediction["Risk Score (%)"]
+            if risk_score is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "message": prediction["recommendation"],
+                        "missing_features": prediction["missing_features"],
+                    },
+                )
+            score = risk_score / 100
             category = prediction["Category"].replace(" Risk", "").lower()
-            model_version = str(load_copd_model().get("trained_at", "copd-lightgbm-v1"))
+            model_version = MODEL_VERSIONS["copd"]
         else:
             prediction = predict_diabetes(features)
             score = prediction["risk_score"]
             category = {"low": "low", "elevated": "moderate", "high": "high"}[
                 prediction["risk_level"].lower()
             ]
-            model_version = str(
-                load_diabetes_model().get("trained_at", "diabetes-lightgbm-v1")
-            )
+            model_version = MODEL_VERSIONS["diabetes"]
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail="Prediction model artifact is unavailable") from error
     except (TypeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return {
+    response = {
         "score": float(score),
         "category": category,
         "model_version": model_version,
         "prediction": prediction,
         "disclaimer": prediction.get("disclaimer", "Screening aid only - not a diagnosis."),
     }
+    if model_type == "copd":
+        response.update({
+            "score_type": prediction["score_type"],
+            "is_clinically_calibrated": prediction["is_clinically_calibrated"],
+            "calibration_cohort_prevalence": prediction["calibration_cohort_prevalence"],
+            "relative_to_average": prediction.get("relative_to_average"),
+        })
+    elif model_type == "cardiovascular":
+        response.update({
+            "score_type": prediction["score_type"],
+            "is_clinically_calibrated": prediction["is_clinically_calibrated"],
+            "training_cohort_prevalence": prediction["training_cohort_prevalence"],
+            "prevalence_note": prediction["prevalence_note"],
+        })
+    return response

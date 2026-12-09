@@ -1,6 +1,7 @@
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const dotenv = require("dotenv");
 
 const root = path.resolve(__dirname, "..", "..");
 const isWindows = process.platform === "win32";
@@ -24,10 +25,10 @@ function prefixStream(stream, prefix, colorCode) {
   });
 }
 
-function start(name, command, args, cwd, colorCode) {
+function start(name, command, args, cwd, colorCode, env = process.env) {
   const child = spawn(command, args, {
     cwd,
-    env: process.env,
+    env,
     stdio: ["inherit", "pipe", "pipe"],
   });
 
@@ -89,12 +90,18 @@ function findNpm() {
 const frontend = path.join(root, "Frontend");
 const backend = path.join(root, "Backend");
 const ml = path.join(root, "Backend", "MLAIM");
+const mlEnv = { ...process.env };
+const backendEnvPath = path.join(backend, ".env");
+if (fs.existsSync(backendEnvPath) && !mlEnv.ML_API_KEY) {
+  const backendEnv = dotenv.parse(fs.readFileSync(backendEnvPath));
+  if (backendEnv.ML_API_KEY) mlEnv.ML_API_KEY = backendEnv.ML_API_KEY;
+}
 
 console.log("Starting ProCura...");
 const npm = findNpm();
 start("frontend", npm.command, npm.args(["run", "dev"]), frontend, "36");
 start("backend", npm.command, npm.args(["run", "dev"]), backend, "33");
-start("ml", findPython(), ["-m", "uvicorn", "procura_ml_api:app", "--host", "127.0.0.1", "--port", "8001", "--reload"], ml, "35");
+start("ml", findPython(), ["-m", "uvicorn", "procura_ml_api:app", "--host", "127.0.0.1", "--port", "8001", "--reload"], ml, "35", mlEnv);
 
 process.once("SIGINT", () => shutdown(0));
 process.once("SIGTERM", () => shutdown(0));

@@ -100,13 +100,17 @@ def main() -> None:
         }
         r_pred = requests.post(f"{BASE_URL}/predict", json=patient, headers=headers, timeout=10)
         assert r_pred.status_code == 200, r_pred.text
+        assert r_pred.headers.get("X-Content-Type-Options") == "nosniff"
+        assert r_pred.headers.get("Cache-Control") == "no-store"
         pred = r_pred.json()
+        assert pred["model_score"] == pred["probability"]
+        assert pred["is_clinically_calibrated"] is False
         print(
             f"[PASS] POST /predict -> class={pred['prediction']} ({pred['prediction_label']}), "
-            f"prob={pred['probability']}, risk={pred['risk_category']}"
+            f"score={pred['model_score']}, risk={pred['risk_category']}"
         )
 
-        # 6. POST /predict invalid input -> 422
+        # 6. POST /predict invalid & physiologically inconsistent inputs -> 422
         r_bad = requests.post(
             f"{BASE_URL}/predict",
             json={**patient, "total_bilirubin": -3.0},
@@ -114,17 +118,28 @@ def main() -> None:
             timeout=10,
         )
         assert r_bad.status_code == 422, f"Expected 422, got {r_bad.status_code}"
-        print("[PASS] POST /predict negative bilirubin -> HTTP 422")
-
-        # 7. POST /explain
-        r_exp = requests.post(f"{BASE_URL}/explain", json=patient, headers=headers, timeout=25)
-        assert r_exp.status_code == 200, r_exp.text
-        exp = r_exp.json()
-        top_feat = exp["explanation"]["top_contributing_features"][0]
-        print(
-            f"[PASS] POST /explain -> explainer={exp['explanation']['explainer_type']}, "
-            f"top_driver={top_feat['feature']} (SHAP={top_feat['shap_value']:+.4f})"
+        r_phys = requests.post(
+            f"{BASE_URL}/predict",
+            json={**patient, "total_bilirubin": 1.0, "direct_bilirubin": 2.0},
+            headers=headers,
+            timeout=10,
         )
+        assert r_phys.status_code == 422, f"Expected 422 for DB>TB, got {r_phys.status_code}"
+        print("[PASS] POST /predict invalid & DB>TB -> HTTP 422")
+
+        # 7. POST /explain (200 if shap installed, 501 if shap absent)
+        r_exp = requests.post(f"{BASE_URL}/explain", json=patient, headers=headers, timeout=25)
+        if info["explainability_supported"]:
+            assert r_exp.status_code == 200, r_exp.text
+            exp = r_exp.json()
+            top_feat = exp["explanation"]["top_contributing_features"][0]
+            print(
+                f"[PASS] POST /explain -> explainer={exp['explanation']['explainer_type']}, "
+                f"top_driver={top_feat['feature']} (SHAP={top_feat['shap_value']:+.4f})"
+            )
+        else:
+            assert r_exp.status_code == 501, f"Expected 501 without shap, got {r_exp.status_code}"
+            print("[PASS] POST /explain without optional shap -> HTTP 501")
 
         # 8. POST /predict/batch
         csv_body = (

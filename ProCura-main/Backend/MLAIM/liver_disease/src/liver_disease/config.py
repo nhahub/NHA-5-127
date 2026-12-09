@@ -223,6 +223,21 @@ RISK_THRESHOLDS: Dict[str, Tuple[float, float]] = {
     "High": (0.65, 1.01),
 }
 
+TRAINING_COHORT_PREVALENCE: float = 0.7127
+
+PREVALENCE_WARNING: str = (
+    "ILPD training cohort positive prevalence is ~71.3% (referral-clinic prior). "
+    "Because target-population prevalence is unknown and differs from general screening "
+    "populations, returned scores are relative ILPD model scores rather than clinically "
+    "calibrated absolute diagnostic probabilities."
+)
+
+RISK_BAND_EXPLANATION: str = (
+    "Qualitative score bands ('Low' < 0.35, 'Moderate' 0.35-<0.65, 'High' >= 0.65) "
+    "summarize continuous model score magnitude; 'Moderate' intentionally spans a "
+    "borderline zone straddling the validation-selected binary decision threshold (0.57)."
+)
+
 MEDICAL_DISCLAIMER: str = (
     "ACADEMIC RESEARCH PROTOTYPE DISCLAIMER: This system is an academic machine learning "
     "prototype trained on the public Indian Liver Patient Dataset (ILPD). It is NOT a "

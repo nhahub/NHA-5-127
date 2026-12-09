@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 from sklearn.linear_model import LogisticRegression
 
 from liver_disease.data.loader import load_raw_dataset
 from liver_disease.data.preprocessing import (
+    IMBLEARN_AVAILABLE,
     build_preprocessor,
     build_training_pipeline,
     create_leakage_free_split,
@@ -62,11 +64,29 @@ def test_preprocessor_with_clinical_ratios() -> None:
     assert "DB_TB_Ratio" in feat_names
 
 
+def test_baseline_pipeline_fit_and_predict() -> None:
+    df_raw = load_raw_dataset()
+    X_train, X_test, y_train, _, _ = create_leakage_free_split(df_raw, save_artifacts=False)
+
+    pipe = build_training_pipeline(
+        estimator=LogisticRegression(max_iter=1000, random_state=42),
+        scaler="robust",
+        add_clinical_ratios=False,
+        log_transform_skewed=True,
+        imbalance_strategy="none",
+    )
+    pipe.fit(X_train, y_train)
+    probs = pipe.predict_proba(X_test)[:, 1]
+    assert len(probs) == len(X_test)
+    assert np.all((probs >= 0.0) & (probs <= 1.0))
+
+
+@pytest.mark.skipif(not IMBLEARN_AVAILABLE, reason="Optional 'imbalanced-learn' package is not installed")
 def test_in_fold_oversampling_pipelines_fit_and_predict() -> None:
     df_raw = load_raw_dataset()
     X_train, X_test, y_train, _, _ = create_leakage_free_split(df_raw, save_artifacts=False)
 
-    for strategy in ("none", "random_oversampler", "smote"):
+    for strategy in ("random_oversampler", "smote"):
         pipe = build_training_pipeline(
             estimator=LogisticRegression(max_iter=1000, random_state=42),
             scaler="robust",

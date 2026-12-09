@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from liver_disease import __version__ as API_VERSION
 from liver_disease.api.routes import router
+from liver_disease.api.security import SlidingWindowRateLimiter
 from liver_disease.config import DEFAULT_MODEL_ARTIFACT_PATH, MEDICAL_DISCLAIMER, PROJECT_ROOT
 from liver_disease.models.predict import LiverDiseasePredictor
 from liver_disease.utils.logging_config import setup_logging
@@ -23,6 +24,8 @@ from liver_disease.utils.logging_config import setup_logging
 load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 logger = setup_logging(os.getenv("LOG_LEVEL", "INFO"))
+
+_RATE_LIMIT_EXEMPT_PATHS = {"/health", "/docs", "/redoc", "/openapi.json"}
 
 
 def _resolve_model_path() -> Path:
@@ -33,8 +36,24 @@ def _resolve_model_path() -> Path:
     return p if p.is_absolute() else (PROJECT_ROOT / p)
 
 
-def create_app(model_artifact_path: Path | str | None = None) -> FastAPI:
+def create_app(
+    model_artifact_path: Path | str | None = None,
+    rate_limit_requests: int | None = None,
+    rate_limit_window_seconds: int | None = None,
+) -> FastAPI:
     """Application factory enabling clean production startup and isolated pytest testing."""
+
+    max_req = (
+        int(rate_limit_requests)
+        if rate_limit_requests is not None
+        else int(os.getenv("RATE_LIMIT_REQUESTS", "120"))
+    )
+    win_sec = (
+        int(rate_limit_window_seconds)
+        if rate_limit_window_seconds is not None
+        else int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
+    )
+    limiter = SlidingWindowRateLimiter(max_requests=max_req, window_seconds=win_sec)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -75,9 +94,28 @@ def create_app(model_artifact_path: Path | str | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
-    async def request_logging_middleware(request: Request, call_next):
+    async def request_logging_and_security_middleware(request: Request, call_next):
         start = time.perf_counter()
+        if request.url.path not in _RATE_LIMIT_EXEMPT_PATHS:
+            client_ip = request.client.host if request.client else "unknown"
+            allowed, retry_after = limiter.check(client_ip)
+            if not allowed:
+                resp_429 = JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded. Please retry later."},
+                    headers={"Retry-After": str(retry_after)},
+                )
+                resp_429.headers["X-Content-Type-Options"] = "nosniff"
+                resp_429.headers["X-Frame-Options"] = "DENY"
+                resp_429.headers["Referrer-Policy"] = "no-referrer"
+                resp_429.headers["Cache-Control"] = "no-store"
+                return resp_429
+
         response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         logger.info(
             "%s %s -> %d (%.1f ms)",

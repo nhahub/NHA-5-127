@@ -1,0 +1,36 @@
+{
+  "ROC-AUC": 0.8285949010269593,
+  "PR-AUC": 0.34347957014894104,
+  "Brier": 0.06243853602316943,
+  "MeanPredicted": 0.08096998973114919,
+  "ObservedRate": 0.08106476399560922,
+  "ECE": 0.0017413147760660752,
+  "ECE_before_calibration": 0.2853499321129617,
+  "profile_overlap_rows": {
+    "fit_vs_cal": 0,
+    "fit_vs_test": 0,
+    "cal_vs_test": 0
+  },
+  "screening_threshold": {
+    "Threshold": 0.0655515625545135,
+    "Recall": 0.8098849018280297,
+    "Precision": 0.18997554235619224,
+    "Specificity": 0.6953711999044376,
+    "FlaggedShare": 0.3455872667398463,
+    "TP": 5981,
+    "FP": 25502,
+    "FN": 1404,
+    "TN": 58213
+  },
+  "high_risk_threshold": {
+    "Threshold": 0.3,
+    "Recall": 0.3164522681110359,
+    "Precision": 0.43309859154929575,
+    "Specificity": 0.9634593561488384,
+    "FlaggedShare": 0.059231613611416024,
+    "TP": 2337,
+    "FP": 3059,
+    "FN": 5048,
+    "TN": 80656
+  }
+}

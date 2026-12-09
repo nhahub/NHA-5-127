@@ -69,7 +69,9 @@ def test_payload_is_minimal_and_readable():
 
 def test_ai_success_path():
     client = FakeClient(json.dumps(GOOD_REPLY))
-    out = advisor.generate_advice(PREDICTION, PATIENT, "en", model="test-model", client=client)
+    out = advisor.generate_advice(
+        PREDICTION, PATIENT, "en", model="test-model", client=client, consent_given=True
+    )
     assert out["source"] == "ai" and out["model"] == "test-model"
     assert out["summary"] == GOOD_REPLY["summary"] and out["lifestyle_tips"] == GOOD_REPLY["lifestyle_tips"]
     assert out["clinical_recommendation"] == PREDICTION["recommendation"]
@@ -82,7 +84,7 @@ def test_ai_success_path():
 
 def test_arabic_language_is_requested():
     client = FakeClient(json.dumps(GOOD_REPLY))
-    out = advisor.generate_advice(PREDICTION, PATIENT, "ar", client=client)
+    out = advisor.generate_advice(PREDICTION, PATIENT, "ar", client=client, consent_given=True)
     assert "Write the advice in Arabic" in client.calls[0]["messages"][0]["content"]
     assert out["disclaimer"] == advisor.DISCLAIMER["ar"]
 
@@ -95,19 +97,27 @@ def test_parse_tolerates_fences_and_chatter(wrap):
 
 @pytest.mark.parametrize("bad", ["not json at all", "{}", '{"summary": "x"}', '{"summary": "x", "lifestyle_tips": "str"}'])
 def test_malformed_reply_falls_back(bad):
-    out = advisor.generate_advice(PREDICTION, PATIENT, "en", client=FakeClient(bad))
+    out = advisor.generate_advice(
+        PREDICTION, PATIENT, "en", client=FakeClient(bad), consent_given=True
+    )
     assert out["source"] == "fallback" and out["lifestyle_tips"] and out["fallback_reason"]
 
 
 def test_api_error_falls_back_without_raising():
-    out = advisor.generate_advice(PREDICTION, PATIENT, "en", client=FakeClient(error=TimeoutError("boom")))
+    out = advisor.generate_advice(
+        PREDICTION,
+        PATIENT,
+        "en",
+        client=FakeClient(error=TimeoutError("boom")),
+        consent_given=True,
+    )
     assert out["source"] == "fallback" and "TimeoutError" in out["fallback_reason"]
     assert out["disclaimer"] == advisor.DISCLAIMER["en"]
 
 
 def test_missing_key_falls_back(monkeypatch):
     monkeypatch.setattr(advisor, "load_api_key", lambda: None)
-    out = advisor.generate_advice(PREDICTION, PATIENT, "ar")
+    out = advisor.generate_advice(PREDICTION, PATIENT, "ar", consent_given=True)
     assert out["source"] == "fallback" and advisor.API_KEY_ENV in out["fallback_reason"]
     assert out["language"] == "ar" and "مرتفعة" in out["summary"]
 
@@ -115,7 +125,7 @@ def test_missing_key_falls_back(monkeypatch):
 def test_key_is_scrubbed_from_errors(monkeypatch):
     monkeypatch.setattr(advisor, "load_api_key", lambda: "sk-secret-123")
     monkeypatch.setattr(advisor, "_call_llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("bad key sk-secret-123")))
-    out = advisor.generate_advice(PREDICTION, PATIENT, "en")
+    out = advisor.generate_advice(PREDICTION, PATIENT, "en", consent_given=True)
     assert "sk-secret-123" not in json.dumps(out) and "***" in out["fallback_reason"]
 
 
@@ -144,9 +154,13 @@ def test_input_validation():
                     reason="model not trained")
 def test_end_to_end_with_real_model_single_and_batch():
     client = FakeClient(json.dumps(GOOD_REPLY))
-    one = advisor.predict_with_advice(PATIENT, client=client)
+    one = advisor.predict_with_advice(PATIENT, client=client, consent_given=True)
     assert one["risk_level"] == "High" and one["advice"]["source"] == "ai"
-    batch = advisor.predict_with_advice([PATIENT, dict(PATIENT, BMI=22, HighBP=0, Age=3, GenHlth=1)], client=client)
+    batch = advisor.predict_with_advice(
+        [PATIENT, dict(PATIENT, BMI=22, HighBP=0, Age=3, GenHlth=1)],
+        client=client,
+        consent_given=True,
+    )
     assert len(batch) == 2 and all("advice" in r for r in batch)
     assert batch[0]["risk_score"] > batch[1]["risk_score"]
 
@@ -222,9 +236,19 @@ def test_explicit_provider_missing_key_does_not_borrow_other_keys(monkeypatch):
     assert key is None
     assert "GEMINI_API_KEY" in err
 
-    out = advisor.generate_advice(PREDICTION, PATIENT, "en")
+    out = advisor.generate_advice(PREDICTION, PATIENT, "en", consent_given=True)
     assert out["source"] == "fallback"
     assert "GEMINI_API_KEY" in out["fallback_reason"]
+
+
+def test_external_advisor_requires_explicit_consent():
+    client = FakeClient(json.dumps(GOOD_REPLY))
+
+    out = advisor.generate_advice(PREDICTION, PATIENT, "en", client=client)
+
+    assert out["source"] == "fallback"
+    assert "consent" in out["fallback_reason"].lower()
+    assert client.calls == []
 
 
 def test_gemini_call_uses_header_not_query_param(monkeypatch):

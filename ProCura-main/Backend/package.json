@@ -7,7 +7,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "start-all": "node scripts/start-all.cjs",
-    "test": "node --test"
+    "backfill:prediction-patient-names": "node scripts/backfill-disease-prediction-patient-names.js",
+    "test": "node --import ./scripts/setup-env.js --test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

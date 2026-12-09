@@ -11,6 +11,7 @@ import pandas as pd
 
 from liver_disease.config import (
     API_TO_RAW_COLUMN_MAP,
+    PROJECT_ROOT,
     RAW_DATASET_PATH,
     RAW_FEATURE_COLUMNS,
     ROOT_DATASET_FALLBACK,
@@ -51,9 +52,13 @@ def get_dataset_provenance(path: Path | None = None) -> dict[str, object]:
     """Return file metadata and SHA-256 checksum for reproducibility tracking."""
     dataset_path = path or ensure_raw_dataset()
     stat = dataset_path.stat()
+    try:
+        rel_path = dataset_path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_path = dataset_path.name
     return {
         "filename": dataset_path.name,
-        "path": str(dataset_path),
+        "path": rel_path,
         "size_bytes": stat.st_size,
         "sha256": compute_sha256(dataset_path),
         "source_name": "UCI Machine Learning Repository — ILPD (Indian Liver Patient Dataset)",

@@ -4,7 +4,7 @@
 (in English or Arabic). If the AI is unavailable it returns rule-based advice instead, so the app never breaks.
 
 ## Setup
-1. `pip install -r requirements.txt`
+1. `pip install -r ../training-requirements.txt`
 2. Copy `.env.example` to `.env` and put your key in it (**never commit `.env`**; it is in `.gitignore`).
    Or set it in the shell: `export ANTHROPIC_API_KEY=...`
 3. Make sure the model exists: `python train_final.py`

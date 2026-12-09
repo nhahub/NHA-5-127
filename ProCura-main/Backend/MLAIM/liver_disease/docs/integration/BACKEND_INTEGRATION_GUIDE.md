@@ -61,12 +61,13 @@ All 10 features are **strictly required** for JSON requests. Unexpected extra fi
 
 ### Output Semantics
 - `prediction`: `1` (`"Liver Disease"`) or `2` (`"No Liver Disease"`), matching the original ILPD target convention.
-- `probability`: Model risk score $P(\text{Liver Disease}) \in [0, 1]$ (not a clinically calibrated diagnostic probability).
+- `probability` / `model_score`: Relative ILPD model risk score $\in [0, 1]$ (`score_type = "uncalibrated_ilpd_model_score"`, `is_clinically_calibrated = false`, `training_cohort_prevalence = 0.7127`). **Not** a clinically calibrated diagnostic probability.
 - `risk_category`:
   - `"Low"`: `probability < 0.35`
-  - `"Moderate"`: `0.35 <= probability < 0.65`
+  - `"Moderate"`: `0.35 <= probability < 0.65` *(borderline band straddling `0.57`)*
   - `"High"`: `probability >= 0.65`
-- `decision_threshold`: The validation-selected binary classification cutoff used to assign `prediction` (`1` vs `2`).
+- `decision_threshold`: The validation-selected binary classification cutoff (`0.57`) used to assign `prediction` (`1` vs `2`).
+- **Physiological Validation**: Payloads with `direct_bilirubin > total_bilirubin` or `albumin > total_proteins` are rejected with HTTP `422`.
 
 ---
 
@@ -207,8 +208,10 @@ curl -s -X POST http://localhost:8000/predict/batch \
 | `200 OK` | Request succeeded | Persist `prediction_id`, `model_version`, `prediction`, `probability`, `risk_category`. |
 | `400 Bad Request` | Empty/malformed/non-CSV upload | Show file format error to uploading user. |
 | `401 Unauthorized` | Missing or wrong `X-API-Key` | Verify server secret configuration; alert DevOps. |
-| `413 Payload Too Large` | CSV exceeds `MAX_BATCH_ROWS` | Chunk CSV into batches <= `5000` rows. |
-| `422 Unprocessable Entity` | Missing field, extra field, invalid category, or out-of-range lab measurement | Parse Pydantic error details and display field-level validation feedback. |
+| `413 Payload Too Large` | Upload exceeds `MAX_UPLOAD_BYTES` (default 5 MB) or `MAX_BATCH_ROWS` (5000) | Chunk CSV into smaller batches <= `5000` rows / 5 MB. |
+| `422 Unprocessable Entity` | Missing/extra field, invalid category, out-of-range lab measurement, or `DB > TB` / `ALB > TP` | Parse Pydantic error details and display field-level validation feedback. |
+| `429 Too Many Requests` | Per-client sliding-window rate limit exceeded | Respect `Retry-After` response header and back off. |
+| `501 Not Implemented` | `POST /explain` called in a minimal environment without the `shap` package | The standard inference requirements include SHAP; install them or fall back to `/predict` in intentionally minimal deployments. |
 | `503 Service Unavailable` | Model artifact not loaded or `LIVER_API_KEY` not set on ML server | Trigger health alert and fallback/retry with exponential backoff. |
 
 ---

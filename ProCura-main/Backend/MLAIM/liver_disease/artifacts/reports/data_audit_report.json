@@ -1,7 +1,7 @@
 {
   "provenance": {
     "filename": "Indian Liver Patient Dataset (ILPD).csv",
-    "path": "E:\\Ahmed\\DataScience\\PythonProjects\\Liver Disease\\Antigravity\\data\\raw\\Indian Liver Patient Dataset (ILPD).csv",
+    "path": "data/raw/Indian Liver Patient Dataset (ILPD).csv",
     "size_bytes": 23817,
     "sha256": "dbb065e6bf2b226b6d9c04f066ddc0b45173861dfb3a4df83f3710d3927ef5de",
     "source_name": "UCI Machine Learning Repository — ILPD (Indian Liver Patient Dataset)",
@@ -29,7 +29,7 @@
     ],
     "dtypes": {
       "Age": "int64",
-      "Gender": "object",
+      "Gender": "str",
       "TB": "float64",
       "DB": "float64",
       "Alkphos": "int64",

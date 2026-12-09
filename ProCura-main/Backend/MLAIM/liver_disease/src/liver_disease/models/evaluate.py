@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 import matplotlib
 
@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 from sklearn.calibration import calibration_curve
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -21,6 +22,7 @@ from sklearn.metrics import (
     confusion_matrix,
     f1_score,
     fbeta_score,
+    log_loss,
     precision_recall_curve,
     precision_score,
     recall_score,
@@ -28,7 +30,15 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-from liver_disease.config import RANDOM_STATE
+from liver_disease.config import PROJECT_ROOT, RANDOM_STATE
+
+
+def _to_relative_path(path: Path) -> str:
+    """Return portable POSIX relative path under PROJECT_ROOT when possible."""
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
 
 
 def compute_classification_metrics(
@@ -230,7 +240,7 @@ def save_evaluation_plots(
     roc_pr_path = figures_dir / f"{prefix}_roc_pr_curves.png"
     plt.savefig(roc_pr_path, dpi=180, bbox_inches="tight")
     plt.close()
-    paths["roc_pr_curves"] = str(roc_pr_path)
+    paths["roc_pr_curves"] = _to_relative_path(roc_pr_path)
 
     # 2. Confusion Matrices (Default 0.50 vs Selected Threshold)
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6))
@@ -257,7 +267,7 @@ def save_evaluation_plots(
     cm_path = figures_dir / f"{prefix}_confusion_matrices.png"
     plt.savefig(cm_path, dpi=180, bbox_inches="tight")
     plt.close()
-    paths["confusion_matrices"] = str(cm_path)
+    paths["confusion_matrices"] = _to_relative_path(cm_path)
 
     # 3. Calibration / Reliability Curve
     prob_true, prob_pred = calibration_curve(y_true_arr, y_proba_arr, n_bins=8, strategy="quantile")
@@ -274,6 +284,202 @@ def save_evaluation_plots(
     cal_path = figures_dir / f"{prefix}_calibration_curve.png"
     plt.savefig(cal_path, dpi=180, bbox_inches="tight")
     plt.close()
-    paths["calibration_curve"] = str(cal_path)
+    paths["calibration_curve"] = _to_relative_path(cal_path)
 
     return paths
+
+
+def compute_calibration_diagnostics(
+    y_true: np.ndarray,
+    y_proba: np.ndarray,
+    n_bins: int = 10,
+) -> Dict[str, Any]:
+    """Compute multi-metric probability calibration diagnostics.
+
+    Includes Brier score, log-loss, uniform-bin ECE/MCE, quantile-bin ECE,
+    calibration-in-the-large (mean predicted vs observed prevalence),
+    logistic recalibration intercept & slope, and per-bin reliability rows.
+    """
+    y_true_arr = np.asarray(y_true, dtype=int)
+    y_proba_arr = np.clip(np.asarray(y_proba, dtype=float), 1e-6, 1.0 - 1e-6)
+    n = len(y_true_arr)
+    if n == 0:
+        raise ValueError("Cannot compute calibration diagnostics on empty arrays.")
+
+    brier = float(brier_score_loss(y_true_arr, y_proba_arr))
+    ll = float(log_loss(y_true_arr, y_proba_arr, labels=[0, 1]))
+    mean_pred = float(np.mean(y_proba_arr))
+    obs_prev = float(np.mean(y_true_arr))
+
+    # Uniform-bin ECE and MCE
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    ece_uniform = 0.0
+    mce_uniform = 0.0
+    reliability_bins: List[Dict[str, Any]] = []
+    for idx, (lo, hi) in enumerate(zip(edges[:-1], edges[1:])):
+        if idx == n_bins - 1:
+            mask = (y_proba_arr >= lo) & (y_proba_arr <= hi)
+        else:
+            mask = (y_proba_arr >= lo) & (y_proba_arr < hi)
+        cnt = int(mask.sum())
+        if cnt == 0:
+            continue
+        bin_pred = float(y_proba_arr[mask].mean())
+        bin_obs = float(y_true_arr[mask].mean())
+        gap = abs(bin_obs - bin_pred)
+        ece_uniform += (cnt / n) * gap
+        mce_uniform = max(mce_uniform, gap)
+        reliability_bins.append(
+            {
+                "bin_lower": round(float(lo), 4),
+                "bin_upper": round(float(hi), 4),
+                "count": cnt,
+                "mean_pred": round(bin_pred, 4),
+                "obs_rate": round(bin_obs, 4),
+                "abs_gap": round(float(gap), 4),
+            }
+        )
+
+    # Quantile-bin ECE (robust on smaller datasets)
+    q_edges = np.quantile(y_proba_arr, np.linspace(0.0, 1.0, min(8, max(2, n // 10)) + 1))
+    q_edges = np.unique(q_edges)
+    ece_quantile = 0.0
+    if len(q_edges) >= 2:
+        for idx, (lo, hi) in enumerate(zip(q_edges[:-1], q_edges[1:])):
+            if idx == len(q_edges) - 2:
+                mask = (y_proba_arr >= lo) & (y_proba_arr <= hi)
+            else:
+                mask = (y_proba_arr >= lo) & (y_proba_arr < hi)
+            cnt = int(mask.sum())
+            if cnt > 0:
+                ece_quantile += (cnt / n) * abs(float(y_true_arr[mask].mean()) - float(y_proba_arr[mask].mean()))
+
+    # Logistic recalibration slope & intercept: logit(y) ~ intercept + slope * logit(p)
+    cal_intercept: float | None = None
+    cal_slope: float | None = None
+    if len(np.unique(y_true_arr)) == 2:
+        logits = np.log(y_proba_arr / (1.0 - y_proba_arr)).reshape(-1, 1)
+        lr = LogisticRegression(C=1e6, solver="lbfgs", max_iter=1000)
+        lr.fit(logits, y_true_arr)
+        cal_intercept = round(float(lr.intercept_[0]), 4)
+        cal_slope = round(float(lr.coef_[0][0]), 4)
+
+    return {
+        "n_samples": int(n),
+        "brier_score": round(brier, 4),
+        "log_loss": round(ll, 4),
+        "ece_uniform": round(float(ece_uniform), 4),
+        "mce_uniform": round(float(mce_uniform), 4),
+        "ece_quantile": round(float(ece_quantile), 4),
+        "mean_predicted_probability": round(mean_pred, 4),
+        "observed_prevalence": round(obs_prev, 4),
+        "calibration_in_the_large": round(mean_pred - obs_prev, 4),
+        "calibration_intercept": cal_intercept,
+        "calibration_slope": cal_slope,
+        "reliability_bins": reliability_bins,
+    }
+
+
+def evaluate_threshold_objectives(
+    y_true_oof: np.ndarray,
+    y_proba_oof: np.ndarray,
+    min_specificity: float = 0.50,
+) -> Dict[str, Any]:
+    """Compare threshold selection objectives strictly on out-of-fold validation data."""
+    y_true_arr = np.asarray(y_true_oof, dtype=int)
+    y_proba_arr = np.asarray(y_proba_oof, dtype=float)
+
+    rows: List[Dict[str, Any]] = []
+    for thr in np.arange(0.15, 0.86, 0.01):
+        m = compute_classification_metrics(y_true_arr, y_proba_arr, threshold=float(thr))
+        spec = m["specificity"]
+        rec = m["recall_sensitivity"]
+        rows.append(
+            {
+                "threshold": round(float(thr), 2),
+                "accuracy": m["accuracy"],
+                "balanced_accuracy": m["balanced_accuracy"],
+                "precision": m["precision"],
+                "recall_sensitivity": rec,
+                "specificity": spec,
+                "fpr": round(float(1.0 - spec), 4),
+                "fnr": round(float(1.0 - rec), 4),
+                "npv": m["npv"],
+                "f1_score": m["f1_score"],
+                "youden_j": round(float(rec + spec - 1.0), 4),
+                "screening_utility": round(float(0.5 * rec + 0.5 * m["f1_score"]), 4),
+                "confusion_matrix": m["confusion_matrix"],
+            }
+        )
+
+    default_row = min(rows, key=lambda r: abs(r["threshold"] - 0.50))
+    feasible_spec = [r for r in rows if r["specificity"] >= min_specificity]
+    screening_row = (
+        max(feasible_spec, key=lambda r: (r["screening_utility"], r["balanced_accuracy"], -r["confusion_matrix"]["fn"]))
+        if feasible_spec
+        else max(rows, key=lambda r: r["youden_j"])
+    )
+    youden_row = max(rows, key=lambda r: (r["youden_j"], r["balanced_accuracy"]))
+    max_f1_row = max(rows, key=lambda r: (r["f1_score"], r["recall_sensitivity"]))
+    feasible_sens = [r for r in rows if r["recall_sensitivity"] >= 0.90]
+    high_sens_row = (
+        max(feasible_sens, key=lambda r: (r["specificity"], r["balanced_accuracy"]))
+        if feasible_sens
+        else max(rows, key=lambda r: (r["recall_sensitivity"], r["specificity"]))
+    )
+
+    return {
+        "n_oof_samples": int(len(y_true_arr)),
+        "min_specificity_guardrail": min_specificity,
+        "objectives": {
+            "default_0_50": default_row,
+            "screening_utility_spec_ge_0_50": screening_row,
+            "youden_j": youden_row,
+            "max_f1": max_f1_row,
+            "high_sensitivity_recall_ge_0_90": high_sens_row,
+        },
+        "threshold_sweep": rows,
+    }
+
+
+def save_oof_and_test_calibration_plot(
+    y_oof: np.ndarray,
+    p_oof: np.ndarray,
+    y_test: np.ndarray,
+    p_test: np.ndarray,
+    model_name: str,
+    figures_dir: Path,
+) -> str:
+    """Save side-by-side OOF and Holdout Test reliability diagrams with Brier and ECE."""
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(1, 2, figsize=(12.0, 5.0))
+    panels = [
+        (axes[0], np.asarray(y_oof, dtype=int), np.asarray(p_oof, dtype=float), f"Out-of-Fold Validation (n={len(y_oof)})", "#2C7BB6"),
+        (axes[1], np.asarray(y_test, dtype=int), np.asarray(p_test, dtype=float), f"Holdout Test (n={len(y_test)})", "#1B9E77"),
+    ]
+    for ax, yt, yp, title, color in panels:
+        diag = compute_calibration_diagnostics(yt, yp, n_bins=10)
+        prob_true, prob_pred = calibration_curve(yt, yp, n_bins=8, strategy="quantile")
+        ax.plot(
+            prob_pred,
+            prob_true,
+            marker="o",
+            lw=2.2,
+            color=color,
+            label=f"Brier={diag['brier_score']:.4f}, ECE={diag['ece_uniform']:.4f}",
+        )
+        ax.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Perfect Calibration")
+        ax.set_title(title, fontweight="bold")
+        ax.set_xlabel("Mean Predicted Score")
+        ax.set_ylabel("Observed Positive Frequency")
+        ax.set_xlim(0.0, 1.0)
+        ax.set_ylim(0.0, 1.0)
+        ax.legend(loc="upper left")
+        ax.grid(alpha=0.3)
+
+    plt.suptitle(f"Calibration Diagnostics — {model_name}", fontsize=13, fontweight="bold", y=1.02)
+    plt.tight_layout()
+    out_path = figures_dir / "oof_and_test_calibration_curve.png"
+    plt.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close()
+    return _to_relative_path(out_path)

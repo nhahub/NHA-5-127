@@ -27,7 +27,7 @@ def _bundle_helpers():
 class PredictionResult(BaseModel):
     status: Literal["ok", "insufficient_data"]
     prediction: str | None = None
-    probabilities: dict[str, float] = Field(default_factory=dict)
+    probabilities: dict[str, float] | None = None
     used_features: dict[str, float] = Field(default_factory=dict)
     missing_features: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -141,7 +141,7 @@ class RiskPredictor:
             import pandas as pd
             frame = pd.DataFrame([[row[n] for n in spec.feature_order]], columns=spec.feature_order)
             raw_prediction = self._model.predict(frame)[0]
-            probabilities: dict[str, float] = {}
+            probabilities: dict[str, float] | None = None
             if hasattr(self._model, "predict_proba"):
                 classes = getattr(self._model, "classes_", None)
                 if classes is None and hasattr(self._model, "steps"):
@@ -200,7 +200,7 @@ class RiskPredictor:
             prediction=out["prediction"],
             final_level=out.get("final_level") or out["prediction"],
             risk_level=out.get("risk_level") or out["prediction"],
-            probabilities=out["probabilities"],
+            probabilities=out.get("probabilities"),
             used_features=out["used_features"],
             missing_features=out["missing_features"],
             warnings=warnings,

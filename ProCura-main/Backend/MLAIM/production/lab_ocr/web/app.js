@@ -100,12 +100,18 @@ function renderPrediction(p) {
   } else {
     const h = el("p", { class: "big" }); h.textContent = p.prediction;
     body.append(h);
-    for (const [label, prob] of Object.entries(p.probabilities).sort((a, b) => b[1] - a[1])) {
-      const bar = el("div", { class: "bar" }, el("span"));
-      bar.firstChild.style.width = `${Math.round(prob * 100)}%`;
-      const l = el("span"); l.textContent = label;
-      const pct = el("span"); pct.textContent = `${(prob * 100).toFixed(1)}%`;
-      body.append(el("div", { class: "prob" }, l, bar, pct));
+    if (p.probabilities && Object.keys(p.probabilities).length > 0) {
+      for (const [label, prob] of Object.entries(p.probabilities).sort((a, b) => b[1] - a[1])) {
+        const bar = el("div", { class: "bar" }, el("span"));
+        bar.firstChild.style.width = `${Math.round(prob * 100)}%`;
+        const l = el("span"); l.textContent = label;
+        const pct = el("span"); pct.textContent = `${(prob * 100).toFixed(1)}%`;
+        body.append(el("div", { class: "prob" }, l, bar, pct));
+      }
+    } else {
+      const note = el("p", { class: "hint" });
+      note.textContent = "Only a qualitative level is available; no probability distribution was returned.";
+      body.append(note);
     }
   }
   if (p.warnings.length) {

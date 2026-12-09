@@ -294,7 +294,7 @@ Inspected from `src/liver_disease/api/routes.py:177-304`, `src/liver_disease/dat
 - **Endpoint**: `POST /predict/batch` (`multipart/form-data`, form field `file`).
 - **Extension Check**: Filename must end with `.csv` (case-insensitive). Otherwise HTTP `400 Bad Request`.
 - **Encoding & Structure**: Decoded using `utf-8-sig` (UTF-8 with optional BOM), parsed via `pd.read_csv(io.StringIO(text), keep_default_na=True)`. Empty files, non-UTF-8 files, malformed CSVs, and header-only CSVs (`0` data rows) return HTTP `400 Bad Request`.
-- **Row Limit**: Controlled by `MAX_BATCH_ROWS` environment variable (default `5000`). If `len(df) > max_rows`, rejected with HTTP `413 Request Entity Too Large` (`HTTP_413_REQUEST_ENTITY_TOO_LARGE`).
+- **Row Limit**: Controlled by `MAX_BATCH_ROWS` environment variable (default `5000`). If `len(df) > max_rows`, rejected with HTTP `413 Content Too Large` (`HTTP_413_CONTENT_TOO_LARGE`).
 
 ### 3.2 Exact Required CSV Columns (Two Supported Schemas)
 Header names are whitespace-stripped (`c.strip()`) and matched as an **exact set** (`routes.py:232-240`). **You cannot mix canonical and raw names, omit columns, or include extra columns.**

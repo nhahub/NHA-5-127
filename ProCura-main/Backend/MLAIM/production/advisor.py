@@ -2,12 +2,17 @@
 
     from production.advisor import predict_with_advice, generate_advice
 
-    result = predict_with_advice(patient_dict, language="ar")   # predict_risk() output + result["advice"]
+    result = predict_with_advice(
+        patient_dict, language="ar", consent_given=True
+    )   # only after the user explicitly consents
     # or, if you already have the prediction:
-    advice = generate_advice(prediction, patient_dict, language="en")
+    advice = generate_advice(
+        prediction, patient_dict, language="en", consent_given=True
+    )
 
 How it works
-    1. The API key is read from the ANTHROPIC_API_KEY environment variable (or a local `.env`
+    1. External AI calls are disabled unless consent_given=True is explicitly supplied.
+       The API key is read from the ANTHROPIC_API_KEY environment variable (or a local `.env`
        file that is git-ignored). It is never hard-coded and never logged.
     2. Only what the AI needs is sent: risk score/level, the top risk factors and a short, readable
        lifestyle profile. No names, IDs, dates or free text.
@@ -481,8 +486,8 @@ def fallback_advice(prediction: Mapping, patient_data: Mapping | None, language:
 # ----------------------------------------------------------------------------- public API
 def generate_advice(prediction: Mapping, patient_data: Mapping | None = None, language: str = "en",
                     model: str | None = None, client=None, api_key: str | None = None,
-                    provider: str | None = None) -> dict:
-    """Generate health advice for one predict_risk() result. Never raises for AI/network problems."""
+                    provider: str | None = None, consent_given: bool = False) -> dict:
+    """Generate advice, requiring explicit consent before sending health data to an external AI."""
     if language not in LANGUAGES:
         raise ValueError(f"language must be one of {sorted(LANGUAGES)}")
     level = prediction.get("final_level") or prediction.get("risk_level")
@@ -491,36 +496,39 @@ def generate_advice(prediction: Mapping, patient_data: Mapping | None = None, la
     if "flagged_for_screening" not in prediction and "flagged" not in prediction:
         raise ValueError("prediction is missing 'flagged_for_screening' (pass the output of predict_risk)")
 
-    detected_provider, detected_key, missing_reason = get_provider_and_key()
-    active_provider = provider or detected_provider
-    active_key = api_key or (client and "provided-by-client") or detected_key
-
     source, reason, advice = "ai", None, None
-    if not active_key and client is None:
-        source, reason = "fallback", (missing_reason or f"{API_KEY_ENV} is not set")
+    if consent_given is not True:
+        source = "fallback"
+        reason = "Explicit consent is required before sharing health information with an external advisor."
     else:
-        chosen_model = model or os.environ.get("AI_MODEL")
-        if not chosen_model:
-            if active_provider == "gemini":
-                chosen_model = "gemini-2.0-flash"
-            elif active_provider == "openai":
-                chosen_model = "gpt-4o-mini"
-            else:
-                chosen_model = DEFAULT_MODEL
-        try:
-            payload = build_payload(prediction, patient_data)
-            raw = _call_llm(SYSTEM_PROMPT, _user_prompt(payload, language), active_key, chosen_model, client, provider=active_provider)
-            advice = parse_advice(raw)
-            model = chosen_model
-        except Exception as exc:   # network, auth, rate limit, bad JSON... the app must keep working
-            source, reason = "fallback", f"{type(exc).__name__}: {str(exc).replace(str(active_key), '***')[:120]}"
-            log.warning("AI advice failed, using fallback (%s)", type(exc).__name__)
+        detected_provider, detected_key, missing_reason = get_provider_and_key()
+        active_provider = provider or detected_provider
+        active_key = api_key or (client and "provided-by-client") or detected_key
+        if not active_key and client is None:
+            source, reason = "fallback", (missing_reason or f"{API_KEY_ENV} is not set")
+        else:
+            chosen_model = model or os.environ.get("AI_MODEL")
+            if not chosen_model:
+                if active_provider == "gemini":
+                    chosen_model = "gemini-2.0-flash"
+                elif active_provider == "openai":
+                    chosen_model = "gpt-4o-mini"
+                else:
+                    chosen_model = DEFAULT_MODEL
+            try:
+                payload = build_payload(prediction, patient_data)
+                raw = _call_llm(SYSTEM_PROMPT, _user_prompt(payload, language), active_key, chosen_model, client, provider=active_provider)
+                advice = parse_advice(raw)
+                model = chosen_model
+            except Exception as exc:   # network, auth, rate limit, bad JSON... the app must keep working
+                source, reason = "fallback", f"{type(exc).__name__}: {str(exc).replace(str(active_key), '***')[:120]}"
+                log.warning("AI advice failed, using fallback (%s)", type(exc).__name__)
 
     if advice is None:
         advice = fallback_advice(prediction, patient_data, language)
     return {
         "source": source,
-        "provider": active_provider if source == "ai" else None,
+        "provider": active_provider if consent_given is True and source == "ai" else None,
         "model": model if source == "ai" else None,
         "language": language,
         **advice,

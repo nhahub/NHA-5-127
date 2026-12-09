@@ -18,6 +18,7 @@ The user uploads a lab report (PDF or image). The app reads the values with OCR,
 - If any required feature is missing and has no `fill_values` default, **no prediction is made** (`status: "insufficient_data"`) and the missing features are listed.
 - The model file is only loaded, never retrained or changed. It is loaded with joblib (pickle), so only load model files you made or fully trust.
 - The response always carries a "not a diagnosis" disclaimer. A model marked `"demo": true` shows a red banner in the UI.
+- A production bundle returns a qualitative screening level separately from probabilities; it does not invent a class-probability distribution. Its `probabilities` field is `null`. A generic estimator may return probabilities only when they come from its actual `predict_proba` output.
 
 ## Setup (Windows PowerShell)
 

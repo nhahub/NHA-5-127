@@ -74,7 +74,12 @@ def train_and_save() -> Path:
     model.fit(X_train, y_train)
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"model": model, "features": FEATURES, "model_version": MODEL_VERSION},
+        {
+            "model": model,
+            "features": FEATURES,
+            "model_version": MODEL_VERSION,
+            "training_cohort_prevalence": float(y_train.mean()),
+        },
         MODEL_PATH,
         compress=3,
     )
@@ -133,6 +138,13 @@ def predict_risk(patient_data, model_path: str | Path = MODEL_PATH):
                 "risk_score": round(float(score), 4),
                 "risk_level": level,
                 "model_version": bundle["model_version"],
+                "score_type": "uncalibrated_cardio_model_score",
+                "is_clinically_calibrated": False,
+                "training_cohort_prevalence": bundle["training_cohort_prevalence"],
+                "prevalence_note": (
+                    "Uncalibrated model score from a near-balanced cardiovascular dataset; "
+                    "not an individual population risk probability."
+                ),
                 "disclaimer": DISCLAIMER,
             }
         )

@@ -19,12 +19,34 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import shap
 
-from liver_disease.config import MEDICAL_DISCLAIMER, RANDOM_STATE
+try:
+    import shap  # type: ignore[import-untyped]
+    SHAP_AVAILABLE = True
+except ImportError:
+    shap = None  # type: ignore[assignment]
+    SHAP_AVAILABLE = False
+
+from liver_disease.config import MEDICAL_DISCLAIMER, PROJECT_ROOT, RANDOM_STATE
 
 logger = logging.getLogger(__name__)
 logging.getLogger("shap").setLevel(logging.WARNING)
+
+
+def _to_relative_path(path: Path) -> str:
+    """Return a portable POSIX relative path under PROJECT_ROOT when possible."""
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
+def _require_shap() -> None:
+    """Fail explicitly when optional SHAP dependency is unavailable."""
+    if not SHAP_AVAILABLE:
+        raise RuntimeError(
+            "SHAP explainability requires the optional 'shap' package, which is not installed in this environment."
+        )
 
 ATTRIBUTION_LIMITATIONS_NOTE: str = (
     "Feature attributions (SHAP values) quantify each feature's statistical contribution "
@@ -109,6 +131,7 @@ def build_shap_explainer(
     X_background_transformed: np.ndarray,
 ) -> Tuple[Any, str]:
     """Create the most accurate & fast SHAP explainer appropriate for the classifier."""
+    _require_shap()
     _, estimator = _extract_preprocessor_and_estimator(pipeline)
 
     with warnings.catch_warnings():
@@ -141,6 +164,7 @@ def compute_shap_values(
     explainer_type: str | None = None,
 ) -> Tuple[np.ndarray, float, np.ndarray, str]:
     """Compute SHAP values for X_raw using the pipeline's preprocessor and classifier."""
+    _require_shap()
     preprocessor, _ = _extract_preprocessor_and_estimator(pipeline)
     X_trans = np.asarray(preprocessor.transform(X_raw), dtype=float)
 
@@ -168,6 +192,7 @@ def generate_global_shap_artifacts(
     max_background: int = 120,
 ) -> Dict[str, Any]:
     """Compute global SHAP importance and save summary beeswarm + bar plots."""
+    _require_shap()
     figures_dir.mkdir(parents=True, exist_ok=True)
     preprocessor, _ = _extract_preprocessor_and_estimator(pipeline)
 
@@ -228,8 +253,8 @@ def generate_global_shap_artifacts(
         "global_feature_importance": global_importance,
         "shap_background_sample": X_bg_trans,
         "figures": {
-            "beeswarm": str(beeswarm_path),
-            "bar": str(bar_path),
+            "beeswarm": _to_relative_path(beeswarm_path),
+            "bar": _to_relative_path(bar_path),
         },
         "limitations_note": ATTRIBUTION_LIMITATIONS_NOTE,
     }
@@ -245,6 +270,7 @@ def explain_single_record(
     top_k: int = 6,
 ) -> Dict[str, Any]:
     """Compute individual patient SHAP explanation for a single-row DataFrame."""
+    _require_shap()
     if len(record_df) != 1:
         raise ValueError("explain_single_record expects a DataFrame with exactly 1 row.")
 

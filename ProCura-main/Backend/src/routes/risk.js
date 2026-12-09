@@ -1,14 +1,26 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
+import rateLimit from "express-rate-limit";
 import Patient from "../models/Patient.js";
 import User from "../models/User.js";
-import { saveDiseasePrediction } from "../models/DiseasePrediction.js";
+import {
+  diseasePredictionModels,
+  saveDiseasePrediction,
+} from "../models/DiseasePrediction.js";
 import { requireAuth } from "../middleware/auth.js";
-import { env } from "../config/env.js";
+import { diseaseMlApiBaseUrl, env } from "../config/env.js";
 
 const router = Router();
-router.use(requireAuth);
+const MAX_STORED_ASSESSMENTS = 50;
+const predictionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => req.user.sub,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many prediction requests. Please try again later." },
+});
 
 const diseaseTypeSchema = z.enum(["cardiovascular", "heart", "diabetes", "liver", "copd", "general"]);
 export const evaluationSchema = z.object({
@@ -21,18 +33,34 @@ export const evaluationSchema = z.object({
   ]),
 });
 const liverPredictionSchema = z.object({
-  prediction_id: z.string(),
+  prediction_id: z.string().optional(),
+  prediction: z.union([z.literal(1), z.literal(2)]).optional(),
   probability: z.number().min(0).max(1),
-  prediction_label: z.string(),
+  model_score: z.number().min(0).max(1).optional(),
+  score_type: z.string().min(1).optional(),
+  is_clinically_calibrated: z.boolean().optional(),
+  training_cohort_prevalence: z.number().min(0).max(1).optional(),
+  prevalence_note: z.string().optional(),
+  prediction_label: z.string().optional(),
   risk_category: z.enum(["Low", "Moderate", "High"]),
-  decision_threshold: z.number().min(0).max(1),
+  decision_threshold: z.number().min(0).max(1).optional(),
   model_version: z.string(),
   disclaimer: z.string(),
-});
+}).transform((prediction) => ({
+  ...prediction,
+  model_score: prediction.model_score ?? prediction.probability,
+  score_type: prediction.score_type ?? "uncalibrated_ilpd_model_score",
+  is_clinically_calibrated: prediction.is_clinically_calibrated ?? false,
+}));
 const diseaseModelPredictionSchema = z.object({
   score: z.number().min(0).max(1),
   category: z.enum(["low", "moderate", "high"]),
   model_version: z.string(),
+  score_type: z.string().optional(),
+  is_clinically_calibrated: z.boolean().optional(),
+  training_cohort_prevalence: z.number().min(0).max(1).optional(),
+  calibration_cohort_prevalence: z.number().min(0).max(1).optional(),
+  relative_to_average: z.number().nonnegative().optional(),
   prediction: z.record(z.string(), z.unknown()),
   disclaimer: z.string(),
 });
@@ -96,6 +124,32 @@ function getProfileModelFeature(patient, profile, name) {
     return undefined;
   }
 
+  if (name === "BMI") {
+    const bmi = patient.vitals?.bmi;
+    if (bmi !== undefined && bmi !== null && Number.isFinite(Number(bmi))) {
+      return Number(bmi);
+    }
+    const heightCm = Number(profile?.heightCm);
+    const weightKg = Number(profile?.weightKg);
+    if (heightCm > 0 && weightKg > 0) {
+      return weightKg / ((heightCm / 100) ** 2);
+    }
+    return undefined;
+  }
+
+  if (name === "SMOKDAY2") {
+    const smoked100 =
+      patient.clinical?.labValues?.get?.("copd:SMOKE100") ??
+      patient.clinical?.labValues?.["copd:SMOKE100"];
+    if (Number(smoked100) === 2) return 0;
+    const smokingStatus = String(
+      patient.clinical?.smokingStatus ?? profile?.smokingStatus ?? "",
+    ).toLowerCase();
+    if (smokingStatus === "never") return 0;
+    if (smokingStatus === "former") return 3;
+    return undefined;
+  }
+
   const labValues = patient.clinical?.labValues ?? {};
   if (name === "Smoker") {
     const smoked100 =
@@ -124,6 +178,93 @@ function getProfileModelFeature(patient, profile, name) {
   }
   return undefined;
 }
+
+function getMlApiHeaders() {
+  const apiKey = env.ML_API_KEY.trim();
+  if (!apiKey) {
+    throw new EvaluationError(503, "Prediction service authentication is not configured");
+  }
+  return {
+    "Content-Type": "application/json",
+    "X-API-Key": apiKey,
+  };
+}
+
+async function requestMlPrediction(type, payload) {
+  const headers = getMlApiHeaders();
+  let response;
+  try {
+    response = await fetch(`${diseaseMlApiBaseUrl()}/predict/${type}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw new EvaluationError(504, `${type} ML service timed out`);
+    }
+    console.error(`${type} ML request failed:`, error?.code ?? "unknown");
+    throw new EvaluationError(503, `${type} ML service is unavailable`);
+  }
+
+  let prediction;
+  try {
+    prediction = await response.json();
+  } catch {
+    throw new EvaluationError(502, `${type} ML service returned an invalid response`);
+  }
+  if (!response.ok) {
+    console.error(`${type} ML service returned HTTP ${response.status}`);
+    throw new EvaluationError(
+      response.status === 422 || response.status === 503 ? response.status : 502,
+      `${type} ML prediction failed`,
+    );
+  }
+  return prediction;
+}
+
+export function mapStoredPredictionsToAssessments(predictions, diseaseType) {
+  return predictions.map(({ assessment, createdAt }) => ({
+    type: diseaseType,
+    score: assessment?.score,
+    category: assessment?.category,
+    evaluatedAt: assessment?.evaluatedAt ?? createdAt,
+    modelVersion: assessment?.modelVersion,
+    relativeToAverage: assessment?.relativeToAverage,
+    imputedFeatures: assessment?.imputedFeatures ?? [],
+  }));
+}
+
+router.get("/patients/:id/predictions/:type", requireAuth, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: "Invalid patient ID" });
+    }
+    const parsedType = diseaseTypeSchema.safeParse(req.params.type);
+    if (!parsedType.success) {
+      return res.status(400).json({ error: "Unsupported disease type" });
+    }
+
+    const diseaseType = parsedType.data;
+    const predictions = await diseasePredictionModels[diseaseType]
+      .find({
+        owner: req.user.sub,
+        patient: req.params.id,
+        diseaseType,
+      })
+      .sort({ createdAt: -1 })
+      .limit(MAX_STORED_ASSESSMENTS)
+      .select({ assessment: 1, createdAt: 1, _id: 0 })
+      .lean();
+
+    return res.json({
+      predictions: mapStoredPredictionsToAssessments(predictions, diseaseType),
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 export async function evaluateDiseaseModel(patient, type, profile = {}) {
   const labValues = patient.clinical?.labValues ?? {};
@@ -165,38 +306,26 @@ export async function evaluateDiseaseModel(patient, type, profile = {}) {
   }
 
   if (missingFeatures.length > 0) {
-    throw new EvaluationError(422, `Missing ${type} model inputs`, missingFeatures);
+    const requiredMissingFeatures = type === "copd"
+      ? missingFeatures.filter((name) => name === "_AGE80")
+      : missingFeatures;
+    if (requiredMissingFeatures.length > 0) {
+      throw new EvaluationError(422, `Missing ${type} model inputs`, requiredMissingFeatures);
+    }
+    if (type === "copd" && missingFeatures.length > 2) {
+      throw new EvaluationError(
+        422,
+        "COPD screening requires age and no more than two other survey inputs",
+        missingFeatures,
+      );
+    }
   }
   if (invalidFeatures.length > 0) {
     throw new EvaluationError(422, `Invalid ${type} model inputs`, invalidFeatures);
   }
 
   const modelType = type === "heart" ? "cardiovascular" : type;
-  let mlResponse;
-  try {
-    mlResponse = await fetch(`${env.DISEASE_ML_API_URL.replace(/\/$/, "")}/predict/${modelType}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ features }),
-    });
-  } catch (error) {
-    console.error(`${type} ML request failed:`, error);
-    throw new EvaluationError(503, `${type} ML service is unavailable`);
-  }
-
-  let rawPrediction;
-  try {
-    rawPrediction = await mlResponse.json();
-  } catch {
-    throw new EvaluationError(502, `${type} ML service returned an invalid response`);
-  }
-  if (!mlResponse.ok) {
-    throw new EvaluationError(
-      mlResponse.status === 422 || mlResponse.status === 503 ? mlResponse.status : 502,
-      `${type} ML prediction failed`,
-      rawPrediction.detail ?? rawPrediction,
-    );
-  }
+  const rawPrediction = await requestMlPrediction(modelType, { features });
   const predictionResult = diseaseModelPredictionSchema.safeParse(rawPrediction);
   if (!predictionResult.success) {
     throw new EvaluationError(502, `${type} ML service returned an unsupported prediction response`);
@@ -208,6 +337,22 @@ export async function evaluateDiseaseModel(patient, type, profile = {}) {
       score: prediction.score,
       category: prediction.category,
       modelVersion: prediction.model_version,
+      ...(prediction.score_type ? { scoreType: prediction.score_type } : {}),
+      ...(prediction.is_clinically_calibrated !== undefined
+        ? { isClinicallyCalibrated: prediction.is_clinically_calibrated }
+        : {}),
+      ...(prediction.training_cohort_prevalence !== undefined
+        ? { trainingCohortPrevalence: prediction.training_cohort_prevalence }
+        : {}),
+      ...(prediction.calibration_cohort_prevalence !== undefined
+        ? { calibrationCohortPrevalence: prediction.calibration_cohort_prevalence }
+        : {}),
+      ...(prediction.relative_to_average !== undefined
+        ? { relativeToAverage: prediction.relative_to_average }
+        : {}),
+      ...(Array.isArray(prediction.prediction?.missing_features)
+        ? { imputedFeatures: prediction.prediction.missing_features }
+        : {}),
     },
     inputs: features,
     prediction: prediction.prediction,
@@ -258,42 +403,32 @@ export async function evaluateDisease(patient, type, profile) {
       throw new EvaluationError(422, "Liver screening requires a patient age between 1 and 120 years");
     }
 
-    let mlResponse;
-    try {
-      mlResponse = await fetch(`${env.DISEASE_ML_API_URL.replace(/\/$/, "")}/predict/liver`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ age, gender: normalizedGender === "male" ? "Male" : "Female", ...features }),
-      });
-    } catch (error) {
-      console.error("Liver ML request failed:", error);
-      throw new EvaluationError(503, "Liver ML service is unavailable");
-    }
-
-    let rawPrediction;
-    try {
-      rawPrediction = await mlResponse.json();
-    } catch {
-      throw new EvaluationError(502, "Liver ML service returned an invalid response");
-    }
-    if (!mlResponse.ok) {
-      throw new EvaluationError(
-        mlResponse.status === 422 || mlResponse.status === 503 ? mlResponse.status : 502,
-        "Liver ML prediction failed",
-        rawPrediction.detail ?? rawPrediction,
-      );
-    }
+    const rawPrediction = await requestMlPrediction("liver", {
+      age,
+      gender: normalizedGender === "male" ? "Male" : "Female",
+      ...features,
+    });
     const predictionResult = liverPredictionSchema.safeParse(rawPrediction);
     if (!predictionResult.success) {
-      throw new EvaluationError(502, "Liver ML service returned an unsupported prediction response");
+      const details = predictionResult.error.issues.map((issue) =>
+        `${issue.path.join(".") || "response"}: ${issue.message}`
+      );
+      throw new EvaluationError(
+        502,
+        "Liver ML service returned an unsupported prediction response",
+        details,
+      );
     }
     const prediction = predictionResult.data;
     return {
       assessment: {
         type,
-        score: prediction.probability,
+        score: prediction.model_score,
         category: prediction.risk_category.toLowerCase(),
         modelVersion: prediction.model_version,
+        scoreType: prediction.score_type,
+        isClinicallyCalibrated: prediction.is_clinically_calibrated,
+        trainingCohortPrevalence: prediction.training_cohort_prevalence,
         predictionId: prediction.prediction_id,
         predictionLabel: prediction.prediction_label,
         decisionThreshold: prediction.decision_threshold,
@@ -318,7 +453,7 @@ export async function evaluateDisease(patient, type, profile) {
   if (patient.clinical?.smokingStatus === "current") score += 0.2;
   if ((patient.vitals?.bmi ?? 0) >= 30) score += 0.15;
   if ((patient.vitals?.systolicBp ?? 0) >= 140) score += 0.15;
-  score = Math.min(score, 1);
+  score = Math.round(Math.min(score, 1) * 100) / 100;
   const category = score >= 0.7 ? "high" : score >= 0.4 ? "moderate" : "low";
 
   return {
@@ -334,7 +469,7 @@ export async function evaluateDisease(patient, type, profile) {
   };
 }
 
-router.post("/patients/:id/evaluate", async (req, res, next) => {
+router.post("/patients/:id/evaluate", requireAuth, predictionLimiter, async (req, res, next) => {
   try {
     const { type } = evaluationSchema.parse(req.body);
     const types = Array.isArray(type) ? type : [type];
@@ -358,6 +493,9 @@ router.post("/patients/:id/evaluate", async (req, res, next) => {
       try {
         const result = await evaluateDisease(patient, diseaseType, profile);
         patient.riskAssessments.push(result.assessment);
+        if (patient.riskAssessments.length > MAX_STORED_ASSESSMENTS) {
+          patient.riskAssessments.splice(0, patient.riskAssessments.length - MAX_STORED_ASSESSMENTS);
+        }
         const assessment = patient.riskAssessments.at(-1);
         predictionRecords.push({ diseaseType, patient, result, assessment });
         results.push({

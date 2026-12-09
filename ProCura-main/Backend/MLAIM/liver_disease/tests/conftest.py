@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import faulthandler
+import os
 from typing import Any, Dict, Iterator
 
 import pytest
@@ -53,10 +55,30 @@ def auth_headers() -> Dict[str, str]:
     return {"X-API-Key": TEST_API_KEY}
 
 
+@pytest.fixture(autouse=True)
+def _enforce_per_test_timeout() -> Iterator[None]:
+    """Prevent any individual test from hanging indefinitely by dumping tracebacks on timeout."""
+    timeout_s = float(os.getenv("LIVER_TEST_TIMEOUT_SECONDS", "30"))
+    faulthandler.dump_traceback_later(timeout_s, exit=True)
+    try:
+        yield
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+@pytest.fixture(scope="session")
+def _shared_api_client() -> Iterator[TestClient]:
+    """Session-scoped FastAPI TestClient to avoid repeated BlockingPortal thread churn."""
+    app = create_app(model_artifact_path=DEFAULT_MODEL_ARTIFACT_PATH)
+    with TestClient(app, backend="asyncio") as client:
+        yield client
+
+
 @pytest.fixture()
-def api_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def api_client(
+    monkeypatch: pytest.MonkeyPatch,
+    _shared_api_client: TestClient,
+) -> Iterator[TestClient]:
     """FastAPI TestClient with configured test API key and loaded production artifact."""
     monkeypatch.setenv("LIVER_API_KEY", TEST_API_KEY)
-    app = create_app(model_artifact_path=DEFAULT_MODEL_ARTIFACT_PATH)
-    with TestClient(app) as client:
-        yield client
+    yield _shared_api_client

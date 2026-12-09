@@ -107,6 +107,11 @@ async def model_info(
         model_name=info["model_name"],
         model_type=info["model_type"],
         calibration_method=info["calibration_method"],
+        score_type=info["score_type"],
+        is_clinically_calibrated=info["is_clinically_calibrated"],
+        training_cohort_prevalence=info["training_cohort_prevalence"],
+        prevalence_note=info["prevalence_note"],
+        risk_band_explanation=info["risk_band_explanation"],
         decision_threshold=info["decision_threshold"],
         default_threshold=info["default_threshold"],
         risk_category_bands=info["risk_category_bands"],
@@ -192,7 +197,13 @@ async def predict_batch(
             detail="Uploaded file must be a '.csv' file.",
         )
 
-    raw_bytes = await file.read()
+    max_bytes = int(os.getenv("MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
+    raw_bytes = await file.read(max_bytes + 1)
+    if len(raw_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Uploaded CSV exceeds MAX_UPLOAD_BYTES={max_bytes} bytes.",
+        )
     if not raw_bytes or not raw_bytes.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -224,7 +235,7 @@ async def predict_batch(
     max_rows = int(os.getenv("MAX_BATCH_ROWS", "5000"))
     if len(df) > max_rows:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"CSV contains {len(df)} rows, exceeding MAX_BATCH_ROWS={max_rows}.",
         )
 

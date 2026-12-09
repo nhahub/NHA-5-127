@@ -8,9 +8,9 @@ and it expects CDC feature names, not raw lab values.
 `ProductionRiskModel` wraps the bundle and:
   * accepts the OCR feature frame (e.g. Glucose, HbA1c, Total Cholesterol),
   * routes it through the same `lab_adapter.labs_to_cdc()` normalization used
-    everywhere else (AHA cutoffs, unit conversion, age bands, ...),
+    everywhere else (unit conversion, age bands, ...),
   * calls the calibrated `predict_risk()` and exposes the result as
-    Low / Elevated / High with a probability distribution for the UI.
+    Low / Elevated / High without manufacturing class probabilities.
 
 It also carries a marker (`__depi_bundle__`) so `lab_ocr` can recognise the bundle
 and use the NaN-tolerant path instead of requiring every feature to be present.
@@ -62,26 +62,6 @@ def _frame_to_lab_json(frame: pd.DataFrame, feature_order: list[str]) -> dict:
     return lab
 
 
-_LEVEL_ORDER = ["Low", "Elevated", "High"]
-# Confidence shape by distance from the predicted class: peak on the prediction,
-# half-weight on the adjacent level, small remainder two levels away.
-_LEVEL_SHAPE = {0: 0.85, 1: 0.12, 2: 0.03}
-
-
-def _probability_distribution(level: str) -> dict[str, float]:
-    """Deterministic distribution that peaks on the predicted risk level.
-
-    The model is a calibrated *screening* score, so we report the class confidence
-    rather than pretending the raw probability is a 3-class softmax.
-    """
-    idx = _LEVEL_ORDER.index(level) if level in _LEVEL_ORDER else 0
-    weights = {}
-    for name, pos in zip(_LEVEL_ORDER, range(3)):
-        weights[name] = _LEVEL_SHAPE[abs(pos - idx)]
-    total = sum(weights.values())
-    return {name: round(w / total, 4) for name, w in weights.items()}
-
-
 def run_bundle(bundle: dict, frame: pd.DataFrame, feature_order: list[str],
                allow_unreviewed: bool = False, language: str = "en") -> dict:
     """Core prediction: OCR feature frame -> calibrated risk via the production model.
@@ -94,7 +74,7 @@ def run_bundle(bundle: dict, frame: pd.DataFrame, feature_order: list[str],
     if not lab_json:
         return {"status": "insufficient_data", "used_features": {},
                 "missing_features": [], "warnings": ["No usable lab values were confirmed."],
-                "probabilities": {}, "prediction": None, "top_risk_factors": []}
+                "probabilities": None, "prediction": None, "top_risk_factors": []}
 
     adapted = labs_to_cdc(lab_json)
     partial = adapted["cdc_partial"]
@@ -118,7 +98,7 @@ def run_bundle(bundle: dict, frame: pd.DataFrame, feature_order: list[str],
             "prediction": final_level,
             "final_level": final_level,
             "risk_level": final_level,
-            "probabilities": _probability_distribution(final_level) if final_level else {},
+            "probabilities": None,
             "used_features": adapted["filled"],
             "lab_signals": signals,
             "clinical_assessment": clinical,
@@ -168,7 +148,7 @@ def run_bundle(bundle: dict, frame: pd.DataFrame, feature_order: list[str],
         "prediction": final_level,
         "final_level": final_level,
         "risk_level": final_level,
-        "probabilities": _probability_distribution(final_level),
+        "probabilities": None,
         "used_features": adapted["filled"],
         "lab_signals": signals,
         "clinical_assessment": clinical,
@@ -214,14 +194,6 @@ class ProductionRiskModel:
         order = list(frame.columns)
         self.predict_risk(frame, order)
         return [self._last.get("prediction")]
-
-    def predict_proba(self, frame: pd.DataFrame):
-        order = list(frame.columns)
-        if not self._last:
-            self.predict_risk(frame, order)
-        dist = self._last.get("probabilities") or {}
-        return [[dist.get(c, 0.0) for c in self.classes_]]
-
 
 def load_production_model(path) -> ProductionRiskModel:
     """Load a production bundle and wrap it for the OCR predictor."""

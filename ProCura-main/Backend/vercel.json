@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "express",
+      "entrypoint": "src/index.js",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "mlaim",
+          "format": "url",
+          "env": "MLAIM_URL"
+        }
+      ]
+    },
+    "mlaim": {
+      "root": "MLAIM",
+      "framework": "fastapi",
+      "entrypoint": "procura_ml_api:app",
+      "functions": {
+        "procura_ml_api.py": {
+          "excludeFiles": "{tests/**,experiments/**,liver_disease/tests/**,liver_disease/docs/**,liver_disease/scripts/**,liver_disease/frontend/**,liver_disease/data/**,production/tests/**,production/lab_ocr/**,Cardio_Analysis.py,Cardio_Calibration.py,Cardio_Eda.py,Cardio_Feature_Engineering.py,Cardio_HyperparameterTuning.py,Cardio_TreeBoosts.py,Cardio_main.py,COPD_Analysis.py,COPD_Calibration.py,COPD_Eda.py,COPD_Feature_Engineering.py,COPD_GridSearch.py,COPD_HyperparameterTuning.py,COPD_TreeBoosts.py,COPD_main.py,**/*.ipynb,**/*.csv,**/*.tsv,**/*.png,**/*.pdf}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
+}

@@ -4,8 +4,9 @@ Run the FastAPI backend and Streamlit frontend directly on the host.
 
 ## Prerequisites
 
-- Python 3.11+ (Python 3.12 is verified)
-- A virtual environment with the project requirements installed
+- Python 3.11+ (verified on Python 3.12 and Python 3.14.4 core inference runtime)
+- Core inference dependencies (`scikit-learn`, `pandas`, `numpy`, `scipy`, `joblib`, `fastapi`, `uvicorn`, `pydantic`, `python-dotenv`, `python-multipart`)
+- Optional dependencies: `shap` (for `POST /explain`; returns HTTP `501` cleanly when absent), `imbalanced-learn`/`catboost`/`xgboost`/`lightgbm` (for full Phase 4/5 retraining scripts)
 
 ## 1. Configure the Environment
 

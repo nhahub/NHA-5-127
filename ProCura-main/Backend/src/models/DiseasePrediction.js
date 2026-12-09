@@ -33,6 +33,12 @@ const assessmentSchema = new mongoose.Schema(
     category: { type: String, enum: ["low", "moderate", "high"], required: true },
     evaluatedAt: { type: Date, default: Date.now },
     modelVersion: { type: String, required: true },
+    scoreType: { type: String },
+    isClinicallyCalibrated: { type: Boolean },
+    trainingCohortPrevalence: { type: Number, min: 0, max: 1 },
+    calibrationCohortPrevalence: { type: Number, min: 0, max: 1 },
+    relativeToAverage: { type: Number, min: 0 },
+    imputedFeatures: [{ type: String }],
     predictionId: { type: String },
     predictionLabel: { type: String },
     decisionThreshold: { type: Number, min: 0, max: 1 },
@@ -45,6 +51,7 @@ const predictionSchema = new mongoose.Schema(
     owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     patient: { type: mongoose.Schema.Types.ObjectId, ref: "Patient", required: true },
     patientId: { type: String, required: true },
+    patientName: { type: String, required: true, trim: true },
     diseaseType: {
       type: String,
       enum: Object.keys(diseaseTypes),
@@ -83,6 +90,7 @@ export async function saveDiseasePrediction({
     owner: patient.owner,
     patient: patient._id,
     patientId: patient.patientId,
+    patientName: patient.demographics?.name?.trim() || patient.patientId,
     diseaseType,
     inputs: result.inputs,
     assessment: typeof assessment.toObject === "function"

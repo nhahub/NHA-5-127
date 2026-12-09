@@ -10,10 +10,10 @@
 | **Model Version** | `1.0.0` |
 | **Artifact File** | `artifacts/models/liver_disease_pipeline.joblib` (5,749,315 bytes) |
 | **Trained Timestamp (UTC)** | `2026-11-23T00:00:55.548716+00:00` |
-| **Calibration Method** | `none` (unwrapped soft-voting achieved lowest CV Brier score `0.1765` vs `sigmoid` `0.1783` and `isotonic` `0.1791`) |
+| **Calibration Method** | `none` (unwrapped soft-voting; OOF `Brier=0.1770`, `ECE=0.0358`, `Slope=1.0210`; `is_clinically_calibrated=false`) |
 | **Default Threshold** | `0.50` |
 | **Production Decision Threshold** | `0.57` (selected strictly on out-of-fold validation predictions with `Specificity >= 0.50` guardrail) |
-| **Risk Category Bands** | `Low`: `< 0.35` · `Moderate`: `0.35 – < 0.65` · `High`: `>= 0.65` |
+| **Risk Category Bands** | `Low`: `< 0.35` · `Moderate`: `0.35 – < 0.65` *(borderline band straddling `0.57`)* · `High`: `>= 0.65` |
 | **Explainability** | SHAP `KernelExplainer` with embedded `kmeans(30)` background from ILPD training data |
 
 ---
@@ -42,10 +42,18 @@
 
 ## 4. Quantitative Performance Summary
 
-### Cross-Validation (`5×3` Repeated Stratified CV, `n = 456`)
+### Nested 5×5 Stratified CV (`n = 456`, Selection-Bias-Free)
+- **Fold ROC-AUC**: `0.7213 ± 0.0477` (Pooled OOF ROC-AUC: `0.7167`)
+- **Fold PR-AUC**: `0.8827 ± 0.0231` (Pooled OOF PR-AUC: `0.8785`)
+- **Pooled Brier / Log-Loss / Uniform ECE**: `0.1857` / `0.5376` / `0.0740` (Calibration Slope: `0.9407`)
+
+### Cross-Validation (`5×3` Repeated Stratified CV, `n = 456`, Non-Nested)
 - **ROC-AUC**: `0.7417 ± 0.0469`
 - **PR-AUC**: `0.8912 ± 0.0213`
 - **Brier Score**: `0.1765 ± 0.0116`
+
+### Frozen Pipeline 5-Fold OOF Calibration (`n = 456`)
+- **Brier**: `0.1770` · **Log-Loss**: `0.5166` · **Uniform ECE / MCE**: `0.0358` / `0.1764` · **Intercept / Slope**: `+0.1016` / `1.0210`
 
 ### Locked Holdout Test Set (`n = 114`, Single-Pass Evaluation)
 | Metric | @ Selected Threshold (`0.57`) | 95% Bootstrap CI | @ Default Threshold (`0.50`) |
@@ -65,7 +73,7 @@
 
 ## 5. Known Limitations, Bias & Ethical Considerations
 
-1. **Small Sample Size & Wide Confidence Intervals**: With only `570` deduplicated records (`114` in the holdout test set), performance estimates carry noticeable statistical uncertainty (e.g., Specificity 95% CI spans `34.3%–69.0%`). Note that holdout ROC-AUC (`0.8066`) exceeded CV ROC-AUC (`0.7417`) due to natural small-sample variance; the CV estimate (`~0.74`) is the more conservative generalization expectation.
+1. **Small Sample Size & Wide Confidence Intervals**: With only `570` deduplicated records (`114` in the holdout test set), performance estimates carry noticeable statistical uncertainty (e.g., Specificity 95% CI spans `34.3%–69.0%`). Note that holdout ROC-AUC (`0.8066`) exceeded non-nested CV ROC-AUC (`0.7417`) and selection-bias-free Nested 5×5 CV ROC-AUC (`0.7213`) due to small-sample variance; **Nested CV (`~0.72`) is the most conservative generalization estimate**. See [CALIBRATION_AND_THRESHOLD_REPORT.md](CALIBRATION_AND_THRESHOLD_REPORT.md).
 2. **Demographic & Geographic Skew**: The ILPD cohort is `75.6%` male (`441/583`) and drawn exclusively from one region in Andhra Pradesh, India (2012). Performance may not generalize to other demographics, age groups, laboratory assays, or clinical prevalences.
 3. **Class Imbalance & High Prevalence Prior**: ILPD has `71.3%` liver disease prevalence (typical of a hepatology clinic referral cohort, NOT the general population). Applying this model to a low-prevalence general population would yield substantially higher false-positive rates and miscalibrated probabilities.
 4. **Residual False Negatives (`15/81` at `0.57`)**: Roughly `18.5%` of liver disease records in the holdout test set scored below `0.57` because early/mild liver disease can present with near-normal routine LFT panels.

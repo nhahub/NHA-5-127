@@ -11,3 +11,26 @@ __pycache__/
 .env.*
 !.env.example
 models/demo_spec.json
+
+# Exclude training data and generated analysis outputs from the parent repository.
+*.csv
+*.tsv
+*.xlsx
+*.parquet
+*.ipynb
+*.png
+*.pdf
+lab_ocr_sample.json
+experiments/catboost_info/
+
+# Keep only artifacts required by the inference API.
+*.joblib
+artifacts/*
+!artifacts/cardio_risk_model.joblib
+!artifacts/copd_cleaning.json
+!artifacts/diabetes_risk_model.joblib
+!copd_v2/artifacts/copd_risk_model.joblib
+liver_disease/artifacts/*
+!liver_disease/artifacts/models/
+liver_disease/artifacts/models/*
+!liver_disease/artifacts/models/liver_disease_pipeline.joblib

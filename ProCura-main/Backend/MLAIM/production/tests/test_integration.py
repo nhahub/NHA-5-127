@@ -40,20 +40,11 @@ def test_bundle_is_wrapped_and_predicts(predictor):
                                            _result("HbA1c", 7.2, "%")))
     assert out.status == "ok"
     assert out.prediction in {"Low", "Elevated", "High"}
-    assert abs(sum(out.probabilities.values()) - 1) < 0.01
-    assert max(out.probabilities, key=out.probabilities.get) == out.prediction
-    # AHA cutoff: total cholesterol 240 -> HighChol = 1
-    assert out.used_features["HighChol"] == 1.0
+    assert out.probabilities is None
+    assert "HighChol" not in out.used_features
+    assert any("cannot establish BRFSS HighChol" in warning for warning in out.warnings)
     # HbA1c has no CDC slot: surfaced as a lab signal, not a model input
     assert out.lab_signals == {"hba1c": 7.2}
-
-
-def test_high_cholesterol_flags_higher_risk_than_normal(predictor):
-    high = predictor.predict_report(_report(_result("Total Cholesterol", 260, "mg/dL")))
-    normal = predictor.predict_report(_report(_result("Total Cholesterol", 150, "mg/dL")))
-    assert high.risk_score > normal.risk_score
-    assert high.used_features["HighChol"] == 1.0
-    assert normal.used_features["HighChol"] == 0.0
 
 
 def test_unreviewed_values_are_not_used(predictor):
@@ -76,7 +67,8 @@ def test_pipeline_json_entrypoint_adds_provenance_and_advice_fallback():
     out = predict_from_lab_json(lab, advice=True)
     assert out["risk_level"] in {"Low", "Elevated", "High"}
     assert out["partial_input"] is True
-    assert "HighBP" in out["provenance"]
+    assert "HighBP" not in out["provenance"]
+    assert any("cannot establish BRFSS HighBP" in warning for warning in out["adapter_warnings"])
     # No API key configured -> rule-based fallback, never an exception
     assert out["advice"]["source"] in {"ai", "fallback"}
     assert out["advice"]["disclaimer"]
@@ -148,6 +140,15 @@ def test_implausible_ocr_reads_routed_to_needs_recheck():
     assert any("outside physiological bounds" in w for w in out["clinical_assessment"]["warnings"])
 
 
+def test_clinical_rules_do_not_return_fabricated_class_probabilities():
+    from production.pipeline import predict_from_lab_json
+
+    out = predict_from_lab_json([{"test": "HbA1c", "value": 8.5, "unit": "%"}])
+    assert out["risk_level"] == "High"
+    assert out["risk_score"] is None
+    assert out["risk_percent"] is None
+
+
 def test_lab_only_ocr_report_with_advice_does_not_crash(predictor):
     from production.pipeline import predict_from_report
 
@@ -156,6 +157,7 @@ def test_lab_only_ocr_report_with_advice_does_not_crash(predictor):
     out = predict_from_report(rep, advice=True)
     assert out["status"] == "ok"
     assert out["final_level"] in {"Low", "Elevated", "High"}
+    assert out["probabilities"] is None
     assert out["risk_score"] is None  # no fabricated score
     assert "advice" in out
     assert out["advice"]["source"] in {"ai", "fallback"}

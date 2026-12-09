@@ -64,28 +64,28 @@ def _fetch_model_info(api_url: str, api_key: str) -> tuple[int, Dict[str, Any]]:
         return 0, {"detail": f"Cannot reach API at {api_url}: {exc}"}
 
 
-def _build_probability_gauge(probability: float, threshold: float, risk_category: str) -> go.Figure:
+def _build_probability_gauge(score: float, threshold: float, risk_category: str) -> go.Figure:
     color_map = {"Low": "#2E7D32", "Moderate": "#ED6C02", "High": "#C62828"}
     bar_color = color_map.get(risk_category, "#1976D2")
 
     fig = go.Figure(
         go.Indicator(
             mode="gauge+number",
-            value=round(probability * 100.0, 2),
-            number={"suffix": "%", "font": {"size": 36}},
-            title={"text": f"Model Risk Score — {risk_category} Risk Band", "font": {"size": 16}},
+            value=round(score, 4),
+            number={"valueformat": ".4f", "font": {"size": 36}},
+            title={"text": f"Relative ILPD Model Score — {risk_category} Band (Uncalibrated)", "font": {"size": 15}},
             gauge={
-                "axis": {"range": [0, 100], "ticksuffix": "%"},
+                "axis": {"range": [0, 1]},
                 "bar": {"color": bar_color},
                 "steps": [
-                    {"range": [0, 35], "color": "#E8F5E9"},
-                    {"range": [35, 65], "color": "#FFF3E0"},
-                    {"range": [65, 100], "color": "#FFEBEE"},
+                    {"range": [0, 0.35], "color": "#E8F5E9"},
+                    {"range": [0.35, 0.65], "color": "#FFF3E0"},
+                    {"range": [0.65, 1.0], "color": "#FFEBEE"},
                 ],
                 "threshold": {
                     "line": {"color": "#111111", "width": 3},
                     "thickness": 0.8,
-                    "value": threshold * 100.0,
+                    "value": threshold,
                 },
             },
         )
@@ -259,23 +259,42 @@ with tab_single:
                     headers=_headers(api_key),
                     timeout=20,
                 )
+                if include_shap and resp.status_code == 501:
+                    st.info(
+                        "SHAP feature attribution is unavailable in this environment (HTTP 501). "
+                        "Falling back to standard `/predict` score output."
+                    )
+                    resp = requests.post(
+                        f"{api_url}/predict",
+                        json=payload,
+                        headers=_headers(api_key),
+                        timeout=20,
+                    )
                 if resp.status_code == 200:
                     data = resp.json()
+                    score = float(data.get("model_score", data["probability"]))
+                    score_type = data.get("score_type", "uncalibrated_ilpd_model_score")
+                    is_calibrated = data.get("is_clinically_calibrated", False)
+                    prevalence_note = data.get("prevalence_note")
+
                     m1, m2, m3, m4 = st.columns(4)
                     m1.metric("Predicted Class", f"{data['prediction']} — {data['prediction_label']}")
-                    m2.metric("Model Probability Score", f"{data['probability'] * 100:.2f}%")
+                    m2.metric("Relative Model Score (Uncalibrated)", f"{score:.4f}")
                     m3.metric("Risk Category", data["risk_category"])
                     m4.metric("Decision Threshold", f"{data['decision_threshold']:.2f}")
 
                     st.caption(
-                        f"Prediction ID: `{data['prediction_id']}` | Model Version: `v{data['model_version']}`"
+                        f"Prediction ID: `{data['prediction_id']}` | Model Version: `v{data['model_version']}` "
+                        f"| Score Type: `{score_type}` | Clinically Calibrated: `{is_calibrated}`"
                     )
+                    if prevalence_note:
+                        st.info(f"**Calibration & Cohort Context:** {prevalence_note}")
 
                     g_col, s_col = st.columns([1, 1.35])
                     with g_col:
                         st.plotly_chart(
                             _build_probability_gauge(
-                                data["probability"],
+                                score,
                                 data["decision_threshold"],
                                 data["risk_category"],
                             ),

@@ -6,6 +6,8 @@ from typing import Any, Dict
 
 from fastapi.testclient import TestClient
 
+from liver_disease.models.explain import SHAP_AVAILABLE
+
 
 def test_health_and_swagger_docs(api_client: TestClient) -> None:
     resp = api_client.get("/health")
@@ -26,7 +28,7 @@ def test_model_info_endpoint(api_client: TestClient, auth_headers: Dict[str, str
     data = resp.json()
     assert data["model_version"] == "1.0.0"
     assert len(data["required_features"]) == 10
-    assert data["explainability_supported"] is True
+    assert data["explainability_supported"] is SHAP_AVAILABLE
     assert "disclaimer" in data
 
 
@@ -78,11 +80,15 @@ def test_explain_endpoint(
     sample_high_risk_patient: Dict[str, Any],
 ) -> None:
     resp = api_client.post("/explain", json=sample_high_risk_patient, headers=auth_headers)
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "explanation" in data
-    assert len(data["explanation"]["top_contributing_features"]) > 0
-    assert "limitations_note" in data["explanation"]
+    if SHAP_AVAILABLE:
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "explanation" in data
+        assert len(data["explanation"]["top_contributing_features"]) > 0
+        assert "limitations_note" in data["explanation"]
+    else:
+        assert resp.status_code == 501
+        assert "shap" in resp.json()["detail"].lower()
 
 
 def test_batch_csv_valid_and_mixed_invalid_rows(

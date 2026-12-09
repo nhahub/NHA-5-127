@@ -24,7 +24,7 @@ from sklearn.metrics import (
     precision_recall_curve,
     roc_auc_score,
 )
-from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.model_selection import GroupShuffleSplit, StratifiedKFold
 
 ROOT = Path(__file__).resolve().parent          # production/
 REPO_ROOT = ROOT.parent                            # repo root (data + artifacts live here)
@@ -96,42 +96,53 @@ def labs_only_frame(X: pd.DataFrame) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- data
 def load_data(path: Path = CSV_PATH) -> tuple[pd.DataFrame, pd.Series]:
-    """Load the CDC diabetes CSV and return (raw features, binary target)."""
+    """Load CDC data, remove exact source-row duplicates, and return features/target."""
     df = pd.read_csv(path)
     if "Diabetes_binary" in df:
-        y = df.pop("Diabetes_binary")
+        raw_target = df.pop("Diabetes_binary")
+        y = raw_target
     elif "Diabetes" in df:
-        y = df.pop("Diabetes")
+        raw_target = df.pop("Diabetes")
+        y = raw_target
     elif "Diabetes_012" in df:
-        # The committed CSV is the 3-class file: 0 = none, 1 = prediabetes, 2 = diabetes.
-        # Class 2 has 35,346 rows (13.9%), the same as the positive class in the binary
-        # target the team's scripts download from UCI, so positives = diabetes only.
-        y = df.pop("Diabetes_012") == 2
+        raw_target = df.pop("Diabetes_012")
+        # This is a diagnosed-diabetes target, not a prediabetes screen.
+        y = raw_target == 2
     else:
         raise ValueError(f"No diabetes target column found in {path}")
-    return df, y.astype(int)
+
+    source_rows = df.copy()
+    source_rows["__source_target"] = raw_target
+    keep = ~source_rows.duplicated()
+    return df.loc[keep].reset_index(drop=True), y.loc[keep].astype(int).reset_index(drop=True)
 
 
 def get_splits() -> dict[str, tuple[pd.DataFrame, np.ndarray]]:
-    """Return fit / cal / test splits.
+    """Return fit / cal / test splits without identical-feature leakage.
 
-    Test is the same 80/20 stratified split (seed 42) the team already uses.
-    The remaining 80% is split again 75/25: "fit" trains the model, "cal" is held out
-    to fit the calibrator and to choose the clinical threshold. Test is never used
-    for any fitting or selection.
+    Exact source duplicates are removed in ``load_data``. Identical feature profiles
+    are then grouped so each profile belongs to only one split. The test split is 20%;
+    the remaining data is split 75/25 into fit and calibration. Test is never used
+    for fitting or selection.
     """
     X, y = load_data()
     X = engineer_features(X)
-    X_tv, X_test, y_tv, y_test = train_test_split(
-        X, y, test_size=0.20, random_state=RANDOM_STATE, stratify=y
+    groups = pd.util.hash_pandas_object(X, index=False).to_numpy()
+    outer_split = GroupShuffleSplit(
+        n_splits=1, test_size=0.20, random_state=RANDOM_STATE
     )
-    X_fit, X_cal, y_fit, y_cal = train_test_split(
-        X_tv, y_tv, test_size=0.25, random_state=RANDOM_STATE, stratify=y_tv
+    train_val_idx, test_idx = next(outer_split.split(X, y, groups))
+    X_train_val, y_train_val = X.iloc[train_val_idx], y.iloc[train_val_idx]
+    train_val_groups = groups[train_val_idx]
+
+    inner_split = GroupShuffleSplit(
+        n_splits=1, test_size=0.25, random_state=RANDOM_STATE + 1
     )
+    fit_idx, cal_idx = next(inner_split.split(X_train_val, y_train_val, train_val_groups))
     return {
-        "fit": (X_fit, y_fit.to_numpy()),
-        "cal": (X_cal, y_cal.to_numpy()),
-        "test": (X_test, y_test.to_numpy()),
+        "fit": (X_train_val.iloc[fit_idx], y_train_val.iloc[fit_idx].to_numpy()),
+        "cal": (X_train_val.iloc[cal_idx], y_train_val.iloc[cal_idx].to_numpy()),
+        "test": (X.iloc[test_idx], y.iloc[test_idx].to_numpy()),
     }
 
 

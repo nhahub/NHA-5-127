@@ -28,6 +28,7 @@ test("prediction records retain patient links, input snapshots, and results", as
     _id: new mongoose.Types.ObjectId(),
     owner: new mongoose.Types.ObjectId(),
     patientId: "patient-123",
+    demographics: { name: "Alex Patient" },
   };
   const result = {
     inputs: { age: 55, cholesterol: 2 },
@@ -59,6 +60,7 @@ test("prediction records retain patient links, input snapshots, and results", as
   assert.equal(savedRecord.patient, patient._id);
   assert.equal(savedRecord.owner, patient.owner);
   assert.equal(savedRecord.patientId, "patient-123");
+  assert.equal(savedRecord.patientName, "Alex Patient");
   assert.deepEqual(savedRecord.inputs, result.inputs);
   assert.equal(savedRecord.assessment.modelVersion, "cardio-v1");
   assert.deepEqual(savedRecord.prediction, result.prediction);

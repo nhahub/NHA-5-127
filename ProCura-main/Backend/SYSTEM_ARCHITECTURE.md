@@ -56,13 +56,16 @@ Backend/
 │       └── risk.test.js          # Risk-route tests
 └── MLAIM/
     ├── procura_ml_api.py         # Shared FastAPI inference service
-    ├── inference-requirements.txt
-    ├── artifacts/                # Packaged trained model bundles
+    ├── requirements.txt           # Vercel runtime dependency entrypoint
+    ├── inference-requirements.txt # Shared ML API runtime dependencies
+    ├── training-requirements.txt  # Full training, OCR, and development dependencies
+    ├── artifacts/                # Packaged Cardiovascular and Diabetes model bundles
+    ├── copd_v2/                   # Active versioned COPD inference package and artifact
     ├── production/               # Diabetes production inference and lab OCR
     ├── liver_disease/            # Liver disease training and serving project
     ├── tests/                    # Disease inference API tests
     ├── Cardio_*                  # Cardiovascular experiments and packaging
-    ├── COPD_*                    # COPD experiments and packaging
+    ├── COPD_*                    # Legacy COPD experiments and training helpers
     ├── *_main.py                 # Model training/experimentation entry points
     └── experiments/              # Shared experimental code
 ```

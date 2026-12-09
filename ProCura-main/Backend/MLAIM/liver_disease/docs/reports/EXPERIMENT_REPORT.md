@@ -96,16 +96,15 @@ Source: `artifacts/reports/tuned_candidates_cv_comparison.csv`
 
 ## 7. Experiment 6 — Probability Calibration & Validation Threshold Selection
 
-### Calibration Study (5×3 Repeated CV on `SoftVoting_ET_RF_LR`)
-| Calibration Method | Brier Score (Mean ± SD) | ROC-AUC | PR-AUC | Decision |
-| :--- | :---: | :---: | :---: | :--- |
-| **`none` (Unwrapped Soft-Voting)** | **0.1765 ± 0.0116** | 0.7417 | 0.8912 | **Selected** (lowest Brier score) |
-| `sigmoid` (Platt Scaling, 5-fold) | 0.1783 ± 0.0093 | 0.7418 | 0.8913 | Slightly worse Brier (`+0.0018`) |
-| `isotonic` (5-fold) | 0.1791 ± 0.0129 | 0.7363 | 0.8853 | Overfits small sample (`n=456`) |
+### Calibration Study & Nested 5×5 CV Audit (`X_train`, `n = 456`)
+Full selection-bias-free Nested 5×5 Stratified CV, multi-metric calibration diagnostics (Log-Loss, Uniform/Quantile ECE, MCE, calibration intercept & slope), and multi-objective OOF threshold comparisons are documented in [CALIBRATION_AND_THRESHOLD_REPORT.md](CALIBRATION_AND_THRESHOLD_REPORT.md) (`artifacts/reports/nested_cv_benchmark.json`, `artifacts/reports/calibration_and_threshold_report.json`):
+- **Nested 5×5 CV (`SoftVoting_ET_RF_LR`)**: `Fold ROC-AUC = 0.7213 ± 0.0477`, `Pooled OOF ROC-AUC = 0.7167`, `PR-AUC = 0.8785`, `Brier = 0.1857`, `ECE = 0.0740`, `Slope = 0.9407` (confirming ~2.0% optimistic selection bias in non-nested `0.7417`).
+- **Frozen Pipeline 5-Fold OOF (`n = 456`)**: `Brier = 0.1770`, `Log-Loss = 0.5166`, `Uniform ECE = 0.0358`, `MCE = 0.1764`, `Calibration Intercept = +0.1016`, `Calibration Slope = 1.0210`.
 
 ### Out-of-Fold Validation Threshold Optimization (`X_train` Only)
 - Default threshold `0.50`: OOF Recall = `0.8738`, Specificity = `0.2977`, Balanced Accuracy = `0.5858`, F1 = `0.8103`.
-- **Selected threshold `0.57`** (`max_screening_utility_with_specificity_ge_0.50`): OOF Recall = `0.7600`, Specificity = `0.5038`, Precision = `0.7917`, Balanced Accuracy = `0.6319`, F1 = `0.7755`.
+- **Selected threshold `0.57`** (`max_screening_utility_with_specificity_ge_0.50`): OOF Recall = `0.7600`, Specificity = `0.5038`, Precision = `0.7917`, Balanced Accuracy = `0.6319`, F1 = `0.7755`, FPR = `0.4962`, FNR = `0.2400`.
+- Comparison against `youden_j` (`0.77`, `Recall = 0.4831`, `Spec = 0.8855`), `max_f1` (`0.15`, degenerate `Spec = 0.0000`), and `high_sensitivity_recall_ge_0_90` (`0.48`, `Recall = 0.9108`, `Spec = 0.2901`) is recorded in [CALIBRATION_AND_THRESHOLD_REPORT.md](CALIBRATION_AND_THRESHOLD_REPORT.md).
 
 ---
 

@@ -15,11 +15,25 @@ from typing import Any, Dict, List, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from catboost import CatBoostClassifier
+
+try:
+    from catboost import CatBoostClassifier  # type: ignore[import-untyped]
+    CATBOOST_AVAILABLE = True
+except ImportError:
+    CatBoostClassifier = None  # type: ignore[assignment]
+    CATBOOST_AVAILABLE = False
+
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier, VotingClassifier
+from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    GradientBoostingClassifier,
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+    VotingClassifier,
+)
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import GridSearchCV, RepeatedStratifiedKFold, StratifiedKFold, cross_val_predict
 
 from liver_disease.config import (
@@ -29,6 +43,7 @@ from liver_disease.config import (
     MODEL_VERSION,
     PREPROCESSING_DIR,
     PROCESSED_DATA_DIR,
+    PROJECT_ROOT,
     RANDOM_STATE,
     RAW_FEATURE_COLUMNS,
     REPORTS_DIR,
@@ -44,11 +59,13 @@ from liver_disease.data.preprocessing import (
 from liver_disease.models.benchmark import evaluate_pipeline_repeated_cv
 from liver_disease.models.evaluate import (
     compute_bootstrap_confidence_intervals,
+    compute_calibration_diagnostics,
     compute_classification_metrics,
+    evaluate_threshold_objectives,
     optimize_validation_threshold,
     save_evaluation_plots,
 )
-from liver_disease.models.explain import generate_global_shap_artifacts
+from liver_disease.models.explain import SHAP_AVAILABLE, generate_global_shap_artifacts
 from liver_disease.utils.io import load_json, save_json
 
 logger = logging.getLogger(__name__)
@@ -102,6 +119,7 @@ def run_training_and_final_evaluation(
     add_clinical_ratios: bool = False,
     log_transform_skewed: bool = True,
     random_state: int = RANDOM_STATE,
+    n_jobs: int = 1,
 ) -> Dict[str, Any]:
     """Execute Phases 5 & 6 end-to-end without leaking holdout test data."""
     ensure_project_directories()
@@ -111,14 +129,14 @@ def run_training_and_final_evaluation(
     cv_tune = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
 
     # ------------------------------------------------------------------
-    # 1. Hyperparameter Optimization on Top 4 Diverse Model Families (X_train ONLY)
+    # 1. Hyperparameter Optimization on Top Diverse Model Families (X_train ONLY)
     # ------------------------------------------------------------------
     logger.info("Phase 5.1: Hyperparameter optimization on X_train (n=%d)...", len(X_train))
 
     search_specs: Dict[str, Tuple[Any, Dict[str, List[Any]]]] = {
         "ExtraTrees_Tuned": (
             build_training_pipeline(
-                estimator=ExtraTreesClassifier(random_state=random_state, n_jobs=-1),
+                estimator=ExtraTreesClassifier(random_state=random_state, n_jobs=n_jobs),
                 scaler="none",
                 add_clinical_ratios=add_clinical_ratios,
                 log_transform_skewed=log_transform_skewed,
@@ -135,7 +153,7 @@ def run_training_and_final_evaluation(
         ),
         "RandomForest_Tuned": (
             build_training_pipeline(
-                estimator=RandomForestClassifier(random_state=random_state, n_jobs=-1),
+                estimator=RandomForestClassifier(random_state=random_state, n_jobs=n_jobs),
                 scaler="none",
                 add_clinical_ratios=add_clinical_ratios,
                 log_transform_skewed=log_transform_skewed,
@@ -164,7 +182,10 @@ def run_training_and_final_evaluation(
                 "classifier__class_weight": [None, "balanced"],
             },
         ),
-        "CatBoost_Tuned": (
+    }
+
+    if CATBOOST_AVAILABLE:
+        search_specs["CatBoost_Tuned"] = (
             build_training_pipeline(
                 estimator=CatBoostClassifier(
                     random_seed=random_state,
@@ -184,8 +205,7 @@ def run_training_and_final_evaluation(
                 "classifier__l2_leaf_reg": [3.0, 7.0],
                 "classifier__auto_class_weights": [None, "Balanced"],
             },
-        ),
-    }
+        )
 
     tuned_estimators: Dict[str, Any] = {}
     tuned_cv_results: List[Dict[str, Any]] = []
@@ -200,7 +220,7 @@ def run_training_and_final_evaluation(
                 scoring={"roc_auc": "roc_auc", "pr_auc": "average_precision"},
                 refit="roc_auc",
                 cv=cv_tune,
-                n_jobs=-1,
+                n_jobs=n_jobs,
             )
             gs.fit(X_train, y_train)
             best_pipe = gs.best_estimator_
@@ -300,17 +320,18 @@ def run_training_and_final_evaluation(
     # 3. Probability Calibration Experiment on Winning Model (CV ONLY)
     # ------------------------------------------------------------------
     logger.info("Phase 5.3: Evaluating probability calibration (none vs sigmoid vs isotonic) in CV...")
+    cal_cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
     cal_candidates: Dict[str, Any] = {
         "none": lambda: clone(winner_base_pipe),
         "sigmoid": lambda: CalibratedClassifierCV(
             estimator=clone(winner_base_pipe),
             method="sigmoid",
-            cv=5,
+            cv=cal_cv,
         ),
         "isotonic": lambda: CalibratedClassifierCV(
             estimator=clone(winner_base_pipe),
             method="isotonic",
-            cv=5,
+            cv=cal_cv,
         ),
     }
 
@@ -364,7 +385,7 @@ def run_training_and_final_evaluation(
             y_train,
             cv=cv_oof,
             method="predict_proba",
-            n_jobs=-1,
+            n_jobs=n_jobs,
         )[:, 1]
 
     selected_threshold, threshold_report = optimize_validation_threshold(
@@ -424,15 +445,24 @@ def run_training_and_final_evaluation(
     # ------------------------------------------------------------------
     # 7. Phase 6: SHAP Explainability & Complete Artifact Serialization
     # ------------------------------------------------------------------
-    logger.info("Phase 6: Generating SHAP global importance, summary plots, and serializing inference bundle...")
-    shap_artifacts = generate_global_shap_artifacts(
-        pipeline=explain_pipeline,
-        X_train=X_train,
-        X_eval=X_test,
-        feature_names=transformed_feature_names,
-        figures_dir=FIGURES_DIR,
-        max_background=120,
-    )
+    if SHAP_AVAILABLE:
+        logger.info("Phase 6: Generating SHAP global importance, summary plots, and serializing inference bundle...")
+        shap_artifacts = generate_global_shap_artifacts(
+            pipeline=explain_pipeline,
+            X_train=X_train,
+            X_eval=X_test,
+            feature_names=transformed_feature_names,
+            figures_dir=FIGURES_DIR,
+            max_background=120,
+        )
+    else:
+        logger.warning("Optional 'shap' package not installed; skipping SHAP global artifacts during training.")
+        shap_artifacts = {
+            "explainer_type": None,
+            "global_feature_importance": [],
+            "shap_background_sample": None,
+            "figures": {},
+        }
 
     trained_at_utc = datetime.now(timezone.utc).isoformat()
     dep_versions = _collect_dependency_versions()
@@ -507,7 +537,11 @@ def run_training_and_final_evaluation(
         for k, v in artifact_bundle.items()
         if k not in {"pipeline", "explain_pipeline", "shap_background"}
     }
-    metadata_json["artifact_path"] = str(DEFAULT_MODEL_ARTIFACT_PATH)
+    try:
+        rel_artifact = DEFAULT_MODEL_ARTIFACT_PATH.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_artifact = DEFAULT_MODEL_ARTIFACT_PATH.name
+    metadata_json["artifact_path"] = rel_artifact
     metadata_json["artifact_size_bytes"] = DEFAULT_MODEL_ARTIFACT_PATH.stat().st_size
     metadata_json["explainer_type"] = shap_artifacts["explainer_type"]
     metadata_json["figures"] = {**eval_plot_paths, **shap_artifacts["figures"]}
@@ -533,3 +567,221 @@ def run_training_and_final_evaluation(
     save_json(full_report, REPORTS_DIR / "final_evaluation_report.json")
     logger.info("Saved final evaluation report to %s", REPORTS_DIR / "final_evaluation_report.json")
     return full_report
+
+
+def run_nested_cv_audit(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    add_clinical_ratios: bool = False,
+    log_transform_skewed: bool = True,
+    random_state: int = RANDOM_STATE,
+    n_jobs: int = 1,
+) -> Dict[str, Any]:
+    """Run strictly leakage-free Nested 5x5 Stratified CV on X_train ONLY.
+
+    Hyperparameter tuning, ensemble member assembly, and probability calibration
+    occur strictly inside each outer training fold, eliminating selection bias.
+    """
+    X_reset = X_train.reset_index(drop=True)
+    y_reset = y_train.reset_index(drop=True)
+
+    outer_cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
+    inner_cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
+
+    specs: Dict[str, Tuple[Any, Dict[str, List[Any]]]] = {
+        "LogisticRegression": (
+            build_training_pipeline(
+                estimator=LogisticRegression(max_iter=2000, solver="lbfgs", random_state=random_state),
+                scaler="robust",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            ),
+            {
+                "classifier__C": [0.05, 0.1, 0.25, 0.5, 1.0, 2.0],
+                "classifier__class_weight": [None, "balanced"],
+            },
+        ),
+        "RandomForest": (
+            build_training_pipeline(
+                estimator=RandomForestClassifier(n_estimators=100, random_state=random_state, n_jobs=n_jobs),
+                scaler="none",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            ),
+            {
+                "classifier__max_depth": [5, 8, 12, None],
+                "classifier__min_samples_leaf": [2, 4],
+                "classifier__class_weight": [None, "balanced"],
+            },
+        ),
+        "ExtraTrees": (
+            build_training_pipeline(
+                estimator=ExtraTreesClassifier(n_estimators=100, random_state=random_state, n_jobs=n_jobs),
+                scaler="none",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            ),
+            {
+                "classifier__max_depth": [6, 10, 14, None],
+                "classifier__min_samples_leaf": [1, 2, 4],
+                "classifier__class_weight": [None, "balanced"],
+            },
+        ),
+        "GradientBoosting": (
+            build_training_pipeline(
+                estimator=GradientBoostingClassifier(n_estimators=100, subsample=0.85, random_state=random_state),
+                scaler="none",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            ),
+            {
+                "classifier__learning_rate": [0.03, 0.05],
+                "classifier__max_depth": [2, 3],
+                "classifier__min_samples_leaf": [3, 6],
+            },
+        ),
+        "HistGradientBoosting": (
+            build_training_pipeline(
+                estimator=HistGradientBoostingClassifier(max_iter=100, random_state=random_state),
+                scaler="none",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            ),
+            {
+                "classifier__learning_rate": [0.03, 0.05],
+                "classifier__max_depth": [3, 5],
+                "classifier__min_samples_leaf": [10, 20],
+            },
+        ),
+    }
+
+    all_keys = list(specs.keys()) + [
+        "SoftVoting_ET_RF_LR",
+        "SoftVoting_ET_RF_LR_Sigmoid",
+        "SoftVoting_ET_RF_LR_Isotonic",
+        "ExtraTrees_Sigmoid",
+        "ExtraTrees_Isotonic",
+    ]
+    oof_probs: Dict[str, np.ndarray] = {k: np.zeros(len(y_reset), dtype=float) for k in all_keys}
+    fold_records: Dict[str, List[Dict[str, float]]] = {k: [] for k in all_keys}
+    outer_selected_params: Dict[str, List[Dict[str, Any]]] = {k: [] for k in specs}
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for tr_idx, va_idx in outer_cv.split(X_reset, y_reset):
+            X_tr_f, y_tr_f = X_reset.iloc[tr_idx], y_reset.iloc[tr_idx]
+            X_va_f, y_va_f = X_reset.iloc[va_idx], y_reset.iloc[va_idx]
+
+            best_clfs: Dict[str, Any] = {}
+            best_pipes: Dict[str, Any] = {}
+            for name, (pipe, grid) in specs.items():
+                gs = GridSearchCV(
+                    estimator=pipe,
+                    param_grid=grid,
+                    scoring="roc_auc",
+                    cv=inner_cv,
+                    n_jobs=n_jobs,
+                )
+                gs.fit(X_tr_f, y_tr_f)
+                best_pipes[name] = clone(gs.best_estimator_)
+                best_clfs[name] = clone(gs.best_estimator_.named_steps["classifier"])
+                outer_selected_params[name].append(
+                    {k.replace("classifier__", ""): v for k, v in gs.best_params_.items()}
+                )
+
+                proba = gs.best_estimator_.predict_proba(X_va_f)[:, 1]
+                oof_probs[name][va_idx] = proba
+                m = compute_classification_metrics(y_va_f.to_numpy(), proba, threshold=0.50)
+                fold_records[name].append(m)
+
+            # Build SoftVoting strictly from inner-tuned members of THIS outer fold
+            voting_est = VotingClassifier(
+                estimators=[
+                    ("et", clone(best_clfs["ExtraTrees"])),
+                    ("rf", clone(best_clfs["RandomForest"])),
+                    ("lr", clone(best_clfs["LogisticRegression"])),
+                ],
+                voting="soft",
+                weights=[2, 1, 1],
+            )
+            voting_pipe = build_training_pipeline(
+                estimator=voting_est,
+                scaler="robust",
+                add_clinical_ratios=add_clinical_ratios,
+                log_transform_skewed=log_transform_skewed,
+                imbalance_strategy="none",
+                random_state=random_state,
+            )
+            voting_pipe.fit(X_tr_f, y_tr_f)
+            pv = voting_pipe.predict_proba(X_va_f)[:, 1]
+            oof_probs["SoftVoting_ET_RF_LR"][va_idx] = pv
+            fold_records["SoftVoting_ET_RF_LR"].append(
+                compute_classification_metrics(y_va_f.to_numpy(), pv, threshold=0.50)
+            )
+
+            # In-fold calibration variants (shuffled 5-fold CV inside outer train fold)
+            cal_cv_inner = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
+            cal_specs = [
+                ("SoftVoting_ET_RF_LR_Sigmoid", voting_pipe, "sigmoid"),
+                ("SoftVoting_ET_RF_LR_Isotonic", voting_pipe, "isotonic"),
+                ("ExtraTrees_Sigmoid", best_pipes["ExtraTrees"], "sigmoid"),
+                ("ExtraTrees_Isotonic", best_pipes["ExtraTrees"], "isotonic"),
+            ]
+            for key, base_p, cal_method in cal_specs:
+                cal = CalibratedClassifierCV(
+                    estimator=clone(base_p),
+                    method=cal_method,
+                    cv=cal_cv_inner,
+                )
+                cal.fit(X_tr_f, y_tr_f)
+                pc = cal.predict_proba(X_va_f)[:, 1]
+                oof_probs[key][va_idx] = pc
+                fold_records[key].append(
+                    compute_classification_metrics(y_va_f.to_numpy(), pc, threshold=0.50)
+                )
+
+    summary_rows: List[Dict[str, Any]] = []
+    metric_keys = [
+        "roc_auc",
+        "pr_auc",
+        "balanced_accuracy",
+        "recall_sensitivity",
+        "specificity",
+        "precision",
+        "f1_score",
+        "accuracy",
+        "brier_score",
+    ]
+    y_arr = y_reset.to_numpy()
+    for name in all_keys:
+        recs = fold_records[name]
+        row: Dict[str, Any] = {"candidate": name}
+        for mk in metric_keys:
+            vals = [float(r[mk]) for r in recs]
+            row[f"{mk}_mean"] = round(float(np.mean(vals)), 4)
+            row[f"{mk}_std"] = round(float(np.std(vals, ddof=1)), 4)
+        pooled_p = oof_probs[name]
+        cal_diag = compute_calibration_diagnostics(y_arr, pooled_p, n_bins=10)
+        row["pooled_oof_roc_auc"] = round(float(roc_auc_score(y_arr, pooled_p)), 4)
+        row["pooled_oof_pr_auc"] = round(float(average_precision_score(y_arr, pooled_p)), 4)
+        row["pooled_oof_calibration"] = cal_diag
+        summary_rows.append(row)
+
+    summary_rows.sort(key=lambda r: (r["roc_auc_mean"], r["pr_auc_mean"], -r["brier_score_mean"]), reverse=True)
+    return {
+        "protocol": "Nested Stratified 5x5 CV (X_train only, n=456, shuffled inner & outer folds)",
+        "random_state": random_state,
+        "n_samples": int(len(X_reset)),
+        "candidates": summary_rows,
+        "outer_selected_params": outer_selected_params,
+    }

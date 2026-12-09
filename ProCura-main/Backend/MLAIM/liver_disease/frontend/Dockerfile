@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir \
        "streamlit>=1.39.0,<2.0.0" \
        "requests>=2.32.0,<3.0.0" \
-       "pandas>=2.2.0,<3.0.0" \
+       "pandas>=2.2.0,<4.0.0" \
        "plotly>=5.24.0,<7.0.0"
 
 COPY app.py ./app.py

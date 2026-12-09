@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from liver_disease.config import FEATURE_SPECS
+from liver_disease.config import FEATURE_SPECS, PREVALENCE_WARNING, TRAINING_COHORT_PREVALENCE
 
 
 def _reject_bool_and_nonfinite(value: Any, field_name: str) -> float:
@@ -138,6 +138,20 @@ class PatientFeatures(BaseModel):
     def _validate_numeric(cls, v: Any, info: Any) -> float:
         return _reject_bool_and_nonfinite(v, info.field_name)
 
+    @model_validator(mode="after")
+    def _validate_physiological_consistency(self) -> "PatientFeatures":
+        if self.direct_bilirubin > self.total_bilirubin:
+            raise ValueError(
+                "direct_bilirubin cannot exceed total_bilirubin "
+                "(direct bilirubin is a subset of total bilirubin)."
+            )
+        if self.albumin > self.total_proteins:
+            raise ValueError(
+                "albumin cannot exceed total_proteins "
+                "(albumin is a subset of total serum proteins)."
+            )
+        return self
+
 
 class HealthResponse(BaseModel):
     """Response schema for GET /health."""
@@ -159,7 +173,29 @@ class PredictionResponse(BaseModel):
         ...,
         ge=0.0,
         le=1.0,
-        description="Model score P(Liver Disease). Not a clinically calibrated diagnostic probability.",
+        description="Model score P(Liver Disease) on ILPD prior (~71.3%). Not a clinically calibrated diagnostic probability.",
+    )
+    model_score: float = Field(
+        ...,
+        ge=0.0,
+        le=1.0,
+        description="Explicit alias for the relative ILPD model risk score (identical to `probability`).",
+    )
+    score_type: str = Field(
+        default="uncalibrated_ilpd_model_score",
+        description="Calibration/score semantics identifier distinguishing model score from clinical risk probability.",
+    )
+    is_clinically_calibrated: bool = Field(
+        default=False,
+        description="False because no external target-population prevalence calibration exists.",
+    )
+    training_cohort_prevalence: float = Field(
+        default=TRAINING_COHORT_PREVALENCE,
+        description="Positive prevalence of the ILPD training partition used to fit the model.",
+    )
+    prevalence_note: str = Field(
+        default=PREVALENCE_WARNING,
+        description="Explicit warning explaining ILPD prevalence mismatch.",
     )
     risk_category: Literal["Low", "Moderate", "High"]
     decision_threshold: float
@@ -175,6 +211,9 @@ class BatchPredictionRecord(BaseModel):
     prediction: Literal[1, 2]
     prediction_label: Literal["Liver Disease", "No Liver Disease"]
     probability: float
+    model_score: float
+    score_type: str = "uncalibrated_ilpd_model_score"
+    is_clinically_calibrated: bool = False
     risk_category: Literal["Low", "Moderate", "High"]
     decision_threshold: float
     model_version: str
@@ -249,6 +288,11 @@ class ModelInfoResponse(BaseModel):
     model_name: str
     model_type: str
     calibration_method: str
+    score_type: str
+    is_clinically_calibrated: bool
+    training_cohort_prevalence: float
+    prevalence_note: str
+    risk_band_explanation: str
     decision_threshold: float
     default_threshold: float
     risk_category_bands: Dict[str, str]

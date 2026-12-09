@@ -16,6 +16,8 @@ All endpoints except `/health`, `/docs`, `/redoc`, and `/openapi.json` require t
 
 - Missing or invalid `X-API-Key` → **HTTP 401 Unauthorized**
 - Unconfigured `LIVER_API_KEY` on server → **HTTP 503 Service Unavailable** (fails closed)
+- Rate limit exceeded (`RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS`, default `120` req / `60`s per client IP; `/health` and docs exempt) → **HTTP 429 Too Many Requests** with `Retry-After` header
+- Defensive HTTP response headers on all responses: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`
 
 ---
 
@@ -51,6 +53,11 @@ Returns model version, architecture, decision threshold, risk tiers, required fe
   "model_name": "SoftVoting_ET_RF_LR",
   "model_type": "VotingClassifier",
   "calibration_method": "none",
+  "score_type": "uncalibrated_ilpd_model_score",
+  "is_clinically_calibrated": false,
+  "training_cohort_prevalence": 0.7127,
+  "prevalence_note": "ILPD training cohort positive prevalence is ~71.3% (referral-clinic prior)...",
+  "risk_band_explanation": "Qualitative score bands ('Low' < 0.35, 'Moderate' 0.35-<0.65, 'High' >= 0.65)...",
   "decision_threshold": 0.57,
   "default_threshold": 0.5,
   "risk_category_bands": {
@@ -105,6 +112,23 @@ Predict liver disease class, model probability score, and qualitative risk categ
 }
 ```
 
+**Allowed Input Ranges**:
+
+| Field | Allowed value |
+|---|---:|
+| `age` | 1–120 years (whole number) |
+| `gender` | `"Male"` or `"Female"` |
+| `total_bilirubin` | 0.05–100.0 mg/dL |
+| `direct_bilirubin` | 0.0–50.0 mg/dL |
+| `alkaline_phosphotase` | 10.0–5000.0 IU/L |
+| `alamine_aminotransferase` | 1.0–5000.0 IU/L |
+| `aspartate_aminotransferase` | 1.0–10000.0 IU/L |
+| `total_proteins` | 1.0–20.0 g/dL |
+| `albumin` | 0.5–12.0 g/dL |
+| `albumin_and_globulin_ratio` | 0.1–10.0 |
+
+Numeric values must be finite and booleans are rejected. The schema also enforces `direct_bilirubin <= total_bilirubin` and `albumin <= total_proteins`.
+
 **Response (`200 OK`)**:
 ```json
 {
@@ -112,6 +136,11 @@ Predict liver disease class, model probability score, and qualitative risk categ
   "prediction": 1,
   "prediction_label": "Liver Disease",
   "probability": 0.9823,
+  "model_score": 0.9823,
+  "score_type": "uncalibrated_ilpd_model_score",
+  "is_clinically_calibrated": false,
+  "training_cohort_prevalence": 0.7127,
+  "prevalence_note": "ILPD training cohort positive prevalence is ~71.3% (referral-clinic prior)...",
   "risk_category": "High",
   "decision_threshold": 0.57,
   "model_version": "1.0.0",
@@ -124,7 +153,17 @@ Predict liver disease class, model probability score, and qualitative risk categ
 - Extra/unexpected JSON field
 - Invalid `gender` (must be `"Male"` or `"Female"`)
 - Out-of-range numeric measurement (e.g., negative bilirubin or `age > 120`)
+- Physiological inconsistency (`direct_bilirubin > total_bilirubin` or `albumin > total_proteins`)
 - Non-numeric, boolean, `NaN`, or `Infinity` values
+
+#### Frontend Display Semantics Requirement
+- **Primary Score Field**: Clients MUST prefer `model_score` (on a `0.00–1.00` relative scale) over the backward-compatible `probability` alias when rendering UI readouts or gauges.
+- **No Clinical Probability % Misrepresentation**: Because `is_clinically_calibrated` is `false` (`score_type: "uncalibrated_ilpd_model_score"`), frontends MUST NOT label `probability` or `model_score` as a clinical `%` disease probability or diagnostic certainty. Always render `is_clinically_calibrated`, `score_type`, and `prevalence_note` alongside any score readout.
+- **SHAP Fallback**: When calling `/explain` in environments without `shap`, clients should handle HTTP `501` gracefully by falling back to `/predict` with an informational notice.
+
+#### Physiological Validation Assumptions & Units
+- **Direct vs. Total Bilirubin (`direct_bilirubin <= total_bilirubin`)**: Both measurements are in `mg/dL` (`total_bilirubin` bounds `0.05–100.0`, `direct_bilirubin` bounds `0.0–50.0`). Because conjugated (direct) bilirubin is a biological fraction of total serum bilirubin, `direct_bilirubin > total_bilirubin` triggers HTTP `422`. *(Audit note: 3 historical rows in raw 2012 ILPD — indices `[246, 261, 279]`, 1 in `test.csv` — exhibit `DB > TB` due to apparent source-dataset recording errors; strict live API rejection is retained intentionally as a clinical safety guardrail.)*
+- **Albumin vs. Total Proteins (`albumin <= total_proteins`)**: Both measurements are in `g/dL` (`total_proteins` bounds `1.0–20.0`, `albumin` bounds `0.5–12.0`). Because serum albumin is a fraction of total serum protein, `albumin > total_proteins` triggers HTTP `422` (`0` violations in raw ILPD).
 
 ---
 
@@ -197,6 +236,9 @@ Accepts a `.csv` file upload via `multipart/form-data`, validates schema and eve
       "prediction": 1,
       "prediction_label": "Liver Disease",
       "probability": 0.9823,
+      "model_score": 0.9823,
+      "score_type": "uncalibrated_ilpd_model_score",
+      "is_clinically_calibrated": false,
       "risk_category": "High",
       "decision_threshold": 0.57,
       "model_version": "1.0.0"
@@ -215,5 +257,7 @@ Accepts a `.csv` file upload via `multipart/form-data`, validates schema and eve
 **Error Responses**:
 - `400 Bad Request`: Non-`.csv` file, empty file, invalid UTF-8, or malformed CSV syntax.
 - `401 Unauthorized`: Missing or invalid `X-API-Key`.
-- `413 Payload Too Large`: Row count exceeds `MAX_BATCH_ROWS` (default `5000`).
+- `413 Payload Too Large`: Upload exceeds `MAX_UPLOAD_BYTES` (default `5242880` bytes) or row count exceeds `MAX_BATCH_ROWS` (default `5000`).
 - `422 Unprocessable Content`: Missing/unexpected columns, or 100% of rows failed medical input validation.
+- `429 Too Many Requests`: Rate limit exceeded (see `Retry-After` header).
+- `501 Not Implemented` *(on `/explain` only)*: Returned cleanly when optional `shap` package is not installed in the runtime environment.

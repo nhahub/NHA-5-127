@@ -12,9 +12,22 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from catboost import CatBoostClassifier
-from lightgbm import LGBMClassifier
 from sklearn.base import clone
+
+try:
+    from catboost import CatBoostClassifier  # type: ignore[import-untyped]
+    CATBOOST_AVAILABLE = True
+except ImportError:
+    CatBoostClassifier = None  # type: ignore[assignment]
+    CATBOOST_AVAILABLE = False
+
+try:
+    from lightgbm import LGBMClassifier  # type: ignore[import-untyped]
+    LIGHTGBM_AVAILABLE = True
+except ImportError:
+    LGBMClassifier = None  # type: ignore[assignment]
+    LIGHTGBM_AVAILABLE = False
+
 from sklearn.ensemble import (
     ExtraTreesClassifier,
     GradientBoostingClassifier,
@@ -28,7 +41,13 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
-from xgboost import XGBClassifier
+
+try:
+    from xgboost import XGBClassifier  # type: ignore[import-untyped]
+    XGBOOST_AVAILABLE = True
+except ImportError:
+    XGBClassifier = None  # type: ignore[assignment]
+    XGBOOST_AVAILABLE = False
 
 from liver_disease.config import FIGURES_DIR, RANDOM_STATE, REPORTS_DIR, ensure_project_directories
 from liver_disease.data.preprocessing import (
@@ -56,7 +75,7 @@ def get_candidate_models(
     cw = "balanced" if use_class_weight else None
     xgb_spw = pos_weight if use_class_weight else 1.0
 
-    return {
+    candidates: Dict[str, Tuple[Any, ScalerType]] = {
         "LogisticRegression": (
             LogisticRegression(
                 max_iter=2000,
@@ -82,7 +101,7 @@ def get_candidate_models(
                 min_samples_leaf=3,
                 class_weight=cw,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
             ),
             "none",
         ),
@@ -93,7 +112,7 @@ def get_candidate_models(
                 min_samples_leaf=2,
                 class_weight=cw,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=1,
             ),
             "none",
         ),
@@ -104,48 +123,6 @@ def get_candidate_models(
                 max_depth=3,
                 subsample=0.85,
                 random_state=random_state,
-            ),
-            "none",
-        ),
-        "XGBoost": (
-            XGBClassifier(
-                n_estimators=200,
-                learning_rate=0.05,
-                max_depth=4,
-                subsample=0.85,
-                colsample_bytree=0.85,
-                scale_pos_weight=xgb_spw,
-                eval_metric="logloss",
-                random_state=random_state,
-                n_jobs=-1,
-                verbosity=0,
-            ),
-            "none",
-        ),
-        "LightGBM": (
-            LGBMClassifier(
-                n_estimators=200,
-                learning_rate=0.05,
-                num_leaves=15,
-                min_child_samples=15,
-                subsample=0.85,
-                colsample_bytree=0.85,
-                class_weight=cw,
-                random_state=random_state,
-                n_jobs=-1,
-                verbose=-1,
-            ),
-            "none",
-        ),
-        "CatBoost": (
-            CatBoostClassifier(
-                iterations=300,
-                learning_rate=0.04,
-                depth=4,
-                auto_class_weights="Balanced" if use_class_weight else None,
-                random_seed=random_state,
-                verbose=0,
-                allow_writing_files=False,
             ),
             "none",
         ),
@@ -178,6 +155,54 @@ def get_candidate_models(
             "none",
         ),
     }
+
+    if XGBOOST_AVAILABLE:
+        candidates["XGBoost"] = (
+            XGBClassifier(
+                n_estimators=200,
+                learning_rate=0.05,
+                max_depth=4,
+                subsample=0.85,
+                colsample_bytree=0.85,
+                scale_pos_weight=xgb_spw,
+                eval_metric="logloss",
+                random_state=random_state,
+                n_jobs=1,
+                verbosity=0,
+            ),
+            "none",
+        )
+    if LIGHTGBM_AVAILABLE:
+        candidates["LightGBM"] = (
+            LGBMClassifier(
+                n_estimators=200,
+                learning_rate=0.05,
+                num_leaves=15,
+                min_child_samples=15,
+                subsample=0.85,
+                colsample_bytree=0.85,
+                class_weight=cw,
+                random_state=random_state,
+                n_jobs=1,
+                verbose=-1,
+            ),
+            "none",
+        )
+    if CATBOOST_AVAILABLE:
+        candidates["CatBoost"] = (
+            CatBoostClassifier(
+                iterations=300,
+                learning_rate=0.04,
+                depth=4,
+                auto_class_weights="Balanced" if use_class_weight else None,
+                random_seed=random_state,
+                verbose=0,
+                allow_writing_files=False,
+            ),
+            "none",
+        )
+
+    return candidates
 
 
 def evaluate_pipeline_repeated_cv(
@@ -273,7 +298,9 @@ def run_full_benchmark_suite(
     # Compare Raw vs Log1p vs Log1p + Clinical Ratios across 5 diverse families
     # ------------------------------------------------------------------
     logger.info("Running Experiment 2: Feature Engineering Ablation...")
-    fe_models = ["LogisticRegression", "RandomForest", "ExtraTrees", "CatBoost", "SVM_RBF"]
+    from liver_disease.data.preprocessing import IMBLEARN_AVAILABLE
+
+    fe_models = [m for m in ["LogisticRegression", "RandomForest", "ExtraTrees", "CatBoost", "SVM_RBF"] if m in candidates]
     fe_configs = [
         ("raw_only", False, False),
         ("log1p_only", False, True),
@@ -315,8 +342,10 @@ def run_full_benchmark_suite(
     # none vs class_weight vs RandomOverSampler vs SMOTE
     # ------------------------------------------------------------------
     logger.info("Running Experiment 3: Class Imbalance Strategy Comparison (in-fold only)...")
-    imb_models = ["LogisticRegression", "RandomForest", "ExtraTrees", "LightGBM", "CatBoost", "XGBoost"]
-    strategies: List[ImbalanceStrategy] = ["none", "class_weight", "random_oversampler", "smote"]
+    imb_models = [m for m in ["LogisticRegression", "RandomForest", "ExtraTrees", "LightGBM", "CatBoost", "XGBoost"] if m in candidates]
+    strategies: List[ImbalanceStrategy] = ["none", "class_weight"]
+    if IMBLEARN_AVAILABLE:
+        strategies.extend(["random_oversampler", "smote"])
     imb_rows: List[Dict[str, Any]] = []
 
     weighted_candidates = get_candidate_models(use_class_weight=True, pos_weight=pos_weight, random_state=random_state)
@@ -355,7 +384,7 @@ def run_full_benchmark_suite(
     logger.info("Running Experiment 4: Feature Selection Ablation...")
     fs_rows: List[Dict[str, Any]] = []
     k_values = [6, 8, 10, "all"]
-    for model_name in ["LogisticRegression", "RandomForest", "CatBoost"]:
+    for model_name in [m for m in ["LogisticRegression", "RandomForest", "CatBoost"] if m in candidates]:
         est, scaler = candidates[model_name]
         for k in k_values:
             def _make_fs_pipe(e=est, s=scaler, kval=k):

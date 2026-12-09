@@ -35,7 +35,7 @@ lab_ocr_sample.json               # OCR contract example
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r training-requirements.txt
 # OCR also needs the Tesseract binary: https://github.com/UB-Mannheim/tesseract/wiki
 # AI advice needs a key:  cp production/.env.example production/.env  (never commit .env)
 ```
@@ -122,7 +122,7 @@ Run in this order (all from the repo root):
 `COPD_HyperparameterTuning.py`, `COPD_Calibration.py`) still run on the raw CSV and document the first pass.
 
 ```bash
-pip install -r requirements.txt
+pip install -r training-requirements.txt
 jupyter nbconvert --to notebook --execute --inplace COPD_EDA_Cleaning.ipynb   # or open it in VS Code
 jupyter nbconvert --to notebook --execute --inplace COPD_LazyPredict.ipynb
 python COPD_GridSearch.py        # ~3 min

@@ -7,13 +7,21 @@ from typing import Any, Dict, List, Literal, Tuple
 
 import numpy as np
 import pandas as pd
-from imblearn.over_sampling import RandomOverSampler, SMOTE
-from imblearn.pipeline import Pipeline as ImbPipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, RobustScaler, StandardScaler
+
+try:
+    from imblearn.over_sampling import RandomOverSampler, SMOTE
+    from imblearn.pipeline import Pipeline as ImbPipeline
+    IMBLEARN_AVAILABLE = True
+except ImportError:
+    RandomOverSampler = None  # type: ignore[assignment]
+    SMOTE = None  # type: ignore[assignment]
+    ImbPipeline = None  # type: ignore[assignment]
+    IMBLEARN_AVAILABLE = False
 
 from liver_disease.config import (
     CATEGORICAL_FEATURE_COLUMNS,
@@ -211,7 +219,7 @@ def build_training_pipeline(
     log_transform_skewed: bool = True,
     imbalance_strategy: ImbalanceStrategy = "none",
     random_state: int = RANDOM_STATE,
-) -> Pipeline | ImbPipeline:
+) -> Pipeline | Any:
     """Assemble full preprocessing + optional in-fold resampling + estimator pipeline.
 
     Note:
@@ -226,6 +234,11 @@ def build_training_pipeline(
     )
 
     if imbalance_strategy in {"random_oversampler", "smote"}:
+        if not IMBLEARN_AVAILABLE:
+            raise ImportError(
+                "Optional package 'imbalanced-learn' is required for resampling strategies "
+                f"('{imbalance_strategy}'). Install it or use imbalance_strategy='none'."
+            )
         # imblearn.pipeline.Pipeline disallows nested Pipeline objects as intermediate steps;
         # flatten preprocessor steps cleanly while preserving identical transformation semantics.
         fe_step = preprocessor.named_steps["feature_engineer"]
